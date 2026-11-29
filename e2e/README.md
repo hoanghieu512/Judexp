@@ -24,7 +24,7 @@ Huynh chốt ngày 2026-10-18: môi trường QA là môi trường test, e2e ch
 npm --prefix e2e install
 ```
 
-- Key OpenRouter **chỉ để ở biến môi trường**: `export OPENROUTER_API_KEY=…` trong `~/.bash_profile` (key dùng chung với Gu Library). e2e không đọc `.env`.
+- Key OpenRouter để trong file `.env` ở gốc repo (`OPENROUTER_API_KEY=…`, đã git-ignore); `npm run e2e` tự nạp file này bằng `node --env-file-if-exists`. Không để key trong `~/.bash_profile`: lệnh mà worker Cursor chạy đọc được file đó (đo 2026-11-29).
 - Cắm UBS1, mở khoá, cho phép gỡ lỗi USB. Lần chạy đầu agent-device cài APK phụ `com.callstack.agentdevice.snapshothelper`; Play Protect trên UBS1 sẽ hỏi, người phải bấm cho phép (UBS1 đã có sẵn từ Gu Library).
 - App cần kiểm phải là **APK debug** cài sẵn trên máy: test đọc Preferences, `pending.json` và hàng chờ câu trả lời bằng `run-as`, và gọi receiver chỉ có ở bản debug (xem Bẫy). Kho QA đã chọn trong app, folder Syncthing trong Cài đặt có đuôi `-qa`, thông báo đã bật, không đặt PIN.
 

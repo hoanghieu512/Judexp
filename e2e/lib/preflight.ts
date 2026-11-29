@@ -36,7 +36,7 @@ export function preflightErrors(i: {
 }): string[] {
   const errors: string[] = [];
   if (!i.env.OPENROUTER_API_KEY) {
-    errors.push('Thiếu OPENROUTER_API_KEY: thêm `export OPENROUTER_API_KEY=…` vào ~/.bash_profile rồi mở shell mới (e2e không đọc .env).');
+    errors.push('Thiếu OPENROUTER_API_KEY: thêm dòng `OPENROUTER_API_KEY=…` vào file .env ở gốc repo (đã git-ignore; npm run e2e tự nạp file này).');
   }
   if (!TEST_PHONES.includes(i.deviceName)) {
     errors.push(`"${i.deviceName}" không phải máy test (${TEST_PHONES.join(', ')}): e2e ghi vào kho đang mở, chỉ chạy trên máy QA.`);
