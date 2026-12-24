@@ -24,7 +24,7 @@ Huynh chốt ngày 2026-10-18: môi trường QA là môi trường test, e2e ch
 npm --prefix e2e install
 ```
 
-- Key OpenRouter **chỉ để ở biến môi trường**: `export OPENROUTER_API_KEY=…` trong `~/.bash_profile` (key dùng chung với Gu Library). e2e không đọc `.env`.
+- Key OpenRouter để trong file `.env` ở gốc repo (`OPENROUTER_API_KEY=…`, đã git-ignore); `npm run e2e` tự nạp file này bằng `node --env-file-if-exists`. Không để key trong `~/.bash_profile`: lệnh mà worker Cursor chạy đọc được file đó (đo 2026-11-29).
 - Cắm UBS1, mở khoá, cho phép gỡ lỗi USB. Lần chạy đầu agent-device cài APK phụ `com.callstack.agentdevice.snapshothelper`; Play Protect trên UBS1 sẽ hỏi, người phải bấm cho phép (UBS1 đã có sẵn từ Gu Library).
 - App cần kiểm phải là **APK debug** cài sẵn trên máy: test đọc Preferences, `pending.json` và hàng chờ câu trả lời bằng `run-as`, và gọi receiver chỉ có ở bản debug (xem Bẫy). Kho QA đã chọn trong app, folder Syncthing trong Cài đặt có đuôi `-qa`, thông báo đã bật, không đặt PIN.
 
@@ -86,7 +86,7 @@ Test bấm và đọc theo `aria-label` nói việc cộng đối tượng:
 - **Receiver đó nằm trên mọi APK debug**, kể cả máy Prod, vì hiện chưa có bản release ký. Nó khoá bằng quyền `DUMP`: chỉ adb shell hoặc app hệ thống đặc quyền gửi được, app thường không bao giờ có. Việc tệ nhất nó làm được là cho một nhắc reo sớm, với người đã cắm adb vào máy.
 - **Mỗi lượt e2e tắt mọi alarm và xoá mọi thông báo của app trên UBS1**: `app.open()` của engine force-stop app ở đầu mỗi test. Nhắc thật đang chờ của huynh trên UBS1 sẽ mất alarm tới lần mở app kế tiếp. Đang thử tay một lần chờ đủ 90 phút thì đừng chạy e2e.
 - **Nút có `aria-pressed` thành `switch`** trên Android, và tên của nó là chữ hiển thị ("Xấu"), không phải `aria-label` ("Chấm xấu") → `verdictToggle` nhận cả hai.
-- **Chữ hoa bằng CSS lọt vào cây trợ năng**: tiêu đề `jx-section-title` có `text-transform: uppercase` nên đọc ra "BIỂN GẦN GIỐNG, …" → tìm theo `heading` không phân biệt hoa thường.
+- **Chữ hoa bằng CSS lọt vào cây trợ năng**: tới v0.2.0, tiêu đề `jx-section-title` có `text-transform: uppercase` nên đọc ra "BIỂN GẦN GIỐNG, …". Từ M5 (theme Watercolor) tiêu đề không còn viết hoa bằng CSS, và `src/ui/tokens.test.ts` chặn nó quay lại. Test vẫn tìm `heading` không phân biệt hoa thường, vì việc đó vô hại.
 - **Bàn phím che nửa dưới, và cái gì bị che thì rơi khỏi cây trợ năng** (nút chấm dưới ô biển số, biển gần giống thứ ba). `lookup()` và test chấm cất bàn phím bằng phím Back khi `dumpsys input_method` báo đang mở; bàn phím nuốt phím đó, app không nhận.
 - **`uiautomator dump` không chạy được cạnh engine** (agent-device giữ kết nối UiAutomation). Cây của engine đã có cả khay thông báo, nên nút trên thông báo được tìm bằng locator và chọn theo vị trí ngay dưới tiêu đề "Chấm chuyến <biển>?" (`nearestToTitle`). Nhỡ chọn nhầm nút của nhắc khác thì phép kiểm hàng chờ (đúng lần tra, đúng kho) bắt được.
 - **Chạm vào khay phải đi bằng `adb input tap`**: locator tap bị từ chối ("covered by another visible element", khay vẽ đè cửa sổ app), còn `tapAt` của engine từ chối khi app đang ở nền ("tap escaped the app").

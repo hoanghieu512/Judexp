@@ -8,3 +8,6 @@ android/build
 android/local.properties
 android/keystore.properties
 *.tsbuildinfo
+
+# Local secrets (OPENROUTER_API_KEY for e2e and scripts); never commit
+.env

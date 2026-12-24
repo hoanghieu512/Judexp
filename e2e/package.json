@@ -5,8 +5,8 @@
   "scripts": {
     "unit": "node --test 'unit/*.unit.ts'",
     "typecheck": "tsc -p .",
-    "preflight": "node scripts/preflight.ts",
-    "test": "npm run preflight && E2E_TELEMETRY_DISABLED=1 e2e run",
+    "preflight": "node --env-file-if-exists=../.env scripts/preflight.ts",
+    "test": "npm run preflight && E2E_TELEMETRY_DISABLED=1 node --env-file-if-exists=../.env node_modules/.bin/e2e run",
     "doctor": "agent-device doctor"
   },
   "dependencies": {
