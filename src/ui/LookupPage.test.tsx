@@ -47,7 +47,7 @@ describe('LookupPage', () => {
     const [mark, picture] = [...row.children];
     expect(mark).toHaveClass('jx-mark');
     expect(picture).toHaveAttribute('data-kind', 'driver');
-    expect(picture).toHaveAttribute('width', '22');
+    expect(picture).toHaveAttribute('width', '28');
     // The e2e tests find a row by this exact label; the icon adds nothing to it.
     expect(row).toHaveAttribute('aria-label', 'Mở 59H123456, xấu, 1 lần gặp, 2 ngày trước');
   });

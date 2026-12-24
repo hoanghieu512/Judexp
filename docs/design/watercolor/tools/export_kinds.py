@@ -2,7 +2,7 @@
 
 The sheet is a 2 x 2 grid: driver top left, restaurant top right, dish bottom
 left, place bottom right. Each icon is cut from its paper, padded to a centred
-transparent square and written at 2x and 3x of 22, 28 and 32 dp.
+transparent square and written at 2x and 3x of 28 and 32 dp.
 
 Run from the repo root: python3 docs/design/watercolor/tools/export_kinds.py
 """
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 SHEET = HERE.parent / "master" / "kinds-k1.webp"
 OUT = HERE.parents[3] / "src" / "assets" / "kinds"
 KINDS = {"driver": (0, 0), "restaurant": (1, 0), "dish": (0, 1), "place": (1, 1)}
-SIZES = sorted({dp * scale for dp in (22, 28, 32) for scale in (2, 3)})
+SIZES = sorted({dp * scale for dp in (28, 32) for scale in (2, 3)})
 
 
 def square(im: Image.Image) -> Image.Image:

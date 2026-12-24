@@ -1,6 +1,6 @@
 import type { EntityKind } from '../domain/events';
 
-/** Every exported size of every kind, by file name: `driver-44.webp` and so on. */
+/** Every exported size of every kind, by file name: `driver-56.webp` and so on. */
 const FILES = import.meta.glob<string>('../assets/kinds/*.webp', { eager: true, import: 'default' });
 
 function file(kind: EntityKind, px: number): string {
@@ -9,9 +9,9 @@ function file(kind: EntityKind, px: number): string {
 
 /**
  * The K1 watercolour icon of a kind (W9), pre-scaled to 2x and 3x so it stays
- * sharp at 22dp. Decoration only: the row's label already says what it is.
+ * sharp at 28dp. Decoration only: the row's label already says what it is.
  */
-export default function KindIcon({ kind, size }: { kind: EntityKind; size: 22 | 28 | 32 }) {
+export default function KindIcon({ kind, size }: { kind: EntityKind; size: 28 | 32 }) {
   const twice = file(kind, size * 2);
   return (
     <img

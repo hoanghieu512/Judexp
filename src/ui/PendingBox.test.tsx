@@ -27,7 +27,7 @@ describe('PendingBox, kind icons', () => {
     show();
     const row = screen.getByTestId('reminder-driver:59H123456');
     const picture = row.querySelector('img[data-kind="driver"]');
-    expect(picture).toHaveAttribute('width', '22');
+    expect(picture).toHaveAttribute('width', '28');
     const label = within(row).getByText('59H1-234.56');
     expect(picture!.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

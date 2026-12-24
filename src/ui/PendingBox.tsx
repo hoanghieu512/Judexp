@@ -35,7 +35,7 @@ export default function PendingBox({
       {newestFirst.map((r) => (
         <div key={r.id} className="jx-prompt" data-testid={`reminder-${r.id}`}>
           <p className="jx-prompt-head">
-            <KindIcon kind={r.kind} size={22} />
+            <KindIcon kind={r.kind} size={28} />
             <span className={r.kind === 'driver' ? 'jx-plate' : 'jx-name'}>{r.label}</span>{' '}
             <span className="jx-sub">tra {relativeTime(r.lookedUpAt, now)}</span>
           </p>

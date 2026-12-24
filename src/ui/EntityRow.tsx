@@ -68,7 +68,7 @@ export default function EntityRow({
       onClick={() => onOpen?.(entity.key)}
     >
       <VerdictMark color={color} glyph={COLOR_MARKS[color]} label={COLOR_LABELS[color]} />
-      <KindIcon kind={entity.kind} size={22} />
+      <KindIcon kind={entity.kind} size={28} />
       <span>
         <span
           className={isPlate ? 'jx-plate' : 'jx-name'}
