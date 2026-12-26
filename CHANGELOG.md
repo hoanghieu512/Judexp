@@ -35,7 +35,7 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
   - Hai máy gộp ngược chiều không còn làm cả hai quán biến mất (`src/domain/reduce.ts`).
   - Dòng món ghi tên quán còn lại; ghi `pending.json` và câu trả lời "Không phải" theo hàng đợi (`src/storage/inTurn.ts`).
   - Còn treo: nhắc của món chỉ ghi tên món, chưa ghi quán; chưa có đường mở "Gỡ gộp" từ app.
-- Kiểm: 530 Vitest (95 test mới), `tsc -b`, build Vite và build web xanh. Chưa cài lên máy nào, chưa chạy lại e2e.
+- Kiểm: 530 Vitest (95 test mới), `tsc -b`, build Vite và build web xanh. Bản `41a9094` cài đè lên UBS1 ngày 2026-12-27 (vẫn hiện 0.3.0): e2e 3/3, 18 unit của e2e và `testDebugUnitTest` xanh, kho QA thêm đúng 2 event, không còn nhắc hay câu trả lời treo. e2e chỉ dùng biển số, nên quán, món, gộp quán và "Tên gần giống" chưa thử tay trên máy. Chưa cài lên dGen1 và Redmi Note 9S.
 
 ## [0.3.0] (2026-12-26): Giao diện Watercolor Sài Gòn, đêm tự bật theo máy · icon, logo và màn mở app xích lô · kho có folder khác hoa thường không còn bị báo lỗi
 ### Added
