@@ -37,6 +37,7 @@ const KEY_PIN = 'judexp.pin';
 const KEY_AUTHOR = 'judexp.author';
 const KEY_SYNC = 'judexp.syncthing';
 const KEY_NOT_SAME = 'judexp.notSame';
+const KEY_WHATS_NEW_SEEN = 'judexp.whatsNewSeen';
 
 export interface KhoChoice {
   /** SAF tree uri of the kho root, the folder Syncthing replicates. */
@@ -105,6 +106,14 @@ export async function setDeviceId(name: string, store: PrefsStore = capacitorSto
   const clean = sanitizeDeviceId(name);
   if (clean === '') return;
   await store.set(KEY_DEVICE, clean);
+}
+
+export async function getSeenVersion(store: PrefsStore = capacitorStore): Promise<string | null> {
+  return store.get(KEY_WHATS_NEW_SEEN);
+}
+
+export async function setSeenVersion(version: string, store: PrefsStore = capacitorStore): Promise<void> {
+  await store.set(KEY_WHATS_NEW_SEEN, version);
 }
 
 export async function getPin(store: PrefsStore = capacitorStore): Promise<string | null> {

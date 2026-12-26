@@ -140,7 +140,7 @@ Chưa có bản release ký: Judexp chưa có keystore riêng. Khi cần thì th
 
 ## Version
 
-Một nguồn duy nhất là `package.json` (hiện `0.3.0`, tag `v0.3.0`), như Gu Library. `android/app/build.gradle` đọc `versionName` từ đó và tính `versionCode` = major × 10000 + minor × 100 + patch (0.3.0 là 300), nên không bao giờ quên tăng. Vite inject `__APP_VERSION__`; Cài đặt hiện "Judexp phiên bản X" ở mục Máy này, và preflight e2e in đúng số đó. Bump version là sửa `package.json` (`npm version x.y.z --no-git-tag-version`, sửa luôn `package-lock.json`) rồi build lại; đừng sửa hai chỗ.
+Một nguồn duy nhất là `package.json` (hiện `0.3.1`, chưa gắn tag; tag mới nhất `v0.3.0`), như Gu Library. `android/app/build.gradle` đọc `versionName` từ đó và tính `versionCode` = major × 10000 + minor × 100 + patch (0.3.0 là 300), nên không bao giờ quên tăng. Vite inject `__APP_VERSION__`; Cài đặt hiện số đó ở nút "Có gì mới", mục Máy này, và preflight e2e in đúng số đó. Bump version là sửa `package.json` (`npm version x.y.z --no-git-tag-version`, sửa luôn `package-lock.json`) rồi build lại; đừng sửa hai chỗ. Mỗi lần tăng phải thêm ghi chú cho người dùng vào `src/whatsNew/notes.ts` (huynh duyệt câu chữ), thiếu thì `notes.test.ts` đỏ.
 
 ---
 

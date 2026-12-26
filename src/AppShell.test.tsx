@@ -671,6 +671,7 @@ describe('AppShell, a rating clears the reminder it answers', () => {
     const r = fakeReminders();
     render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
     await screen.findByRole('searchbox');
+    await act(() => new Promise((r) => setTimeout(r, 0)));
     const yesterday = tapped('2026-10-15T12:00:00.000Z');
     r.state.answers.push(tapped('2026-10-16T10:00:00.000Z'), yesterday);
     await quickRate('59H1-234.56');
@@ -787,5 +788,28 @@ describe('AppShell, a new restaurant that may be a known one', () => {
     await rateRestaurant('Nhà hàng Ngon');
     await waitFor(() => expect(files.size).toBe(3));
     await waitFor(() => expect(screen.queryByText(question)).not.toBeInTheDocument());
+  });
+});
+
+describe('AppShell, what is new', () => {
+  const kho = { 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }) };
+  const open = (seed: Record<string, string>) =>
+    render(
+      <AppShell reminders={noReminders()} deps={fakeKho().deps} prefs={fakePrefs(seed)} snapshots={memorySnapshots()} clock={() => NOW} />,
+    );
+
+  it('tells it once the kho is open, but never before the PIN', async () => {
+    open({ ...kho, 'judexp.pin': '1234' });
+    const pin = await screen.findByLabelText('PIN');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.change(pin, { target: { value: '1234' } });
+    expect(await screen.findByRole('dialog', { name: 'Có gì mới' })).toBeInTheDocument();
+  });
+
+  it('does not greet a phone that has no kho yet', async () => {
+    open({});
+    await screen.findByRole('button', { name: /chọn folder kho/i });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

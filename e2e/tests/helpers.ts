@@ -25,7 +25,18 @@ export const neverMet = (): string => `00E9${String(Math.floor(Math.random() * 1
 /** The search box of Tra cứu (the only text box on that screen). */
 const searchBox = (screen: Screen): Locator => screen.getByRole('textbox').first();
 
+let whatsNewChecked = false;
+
+async function closeWhatsNew(screen: Screen): Promise<void> {
+  if (whatsNewChecked) return;
+  const understood = screen.getByRole('button', { name: exact('Đã hiểu') });
+  const shown = await understood.waitFor({ timeout: 4000 }).then(() => true, () => false);
+  if (shown) await understood.tap();
+  whatsNewChecked = true;
+}
+
 export async function toLookup(screen: Screen): Promise<void> {
+  await closeWhatsNew(screen);
   await screen.getByRole('button', { name: exact('Tra cứu') }).tap();
 }
 

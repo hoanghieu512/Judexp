@@ -283,6 +283,6 @@ describe('SettingsPage, version', () => {
   it('says which version is installed, the one in package.json', () => {
     const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
     show();
-    expect(screen.getByText(`Judexp phiên bản ${version}`)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Xem có gì mới, phiên bản ${version}` })).toBeInTheDocument();
   });
 });

@@ -5,6 +5,7 @@ import EntityPage from './ui/EntityPage';
 import SettingsPage from './ui/SettingsPage';
 import MergePrompt from './ui/MergePrompt';
 import PinGate from './ui/PinGate';
+import { WhatsNewNotice } from './ui/WhatsNew';
 import BootScreen from './ui/BootScreen';
 import { ensureKhoLayout, KhoUnreadableError, readWorkerLog, writeEvent, type KhoDeps, type KhoDirs } from './storage/kho';
 import { loadIndex, rebuildIndex, type Snapshot } from './index/store';
@@ -556,6 +557,7 @@ export default function AppShell({
 
   return (
     <PinGate pin={pin}>
+      <WhatsNewNotice prefs={prefs} />
       <div className="jx-app">
       <nav className="jx-nav">
         <button type="button" className="jx-nav-item" data-selected={view.name === 'lookup'} onClick={() => setView({ name: 'lookup' })}>

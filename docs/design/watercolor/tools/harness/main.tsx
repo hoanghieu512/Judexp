@@ -95,6 +95,7 @@ const mem = new Map<string, string>();
 if (params.get('nokho') !== '1') mem.set('judexp.kho', JSON.stringify({ rootUri: 'mem://kho', label: 'Hieu' }));
 mem.set('judexp.author', 'hieu');
 mem.set('judexp.device', 'ubs1');
+if (params.get('news') !== '1') mem.set('judexp.whatsNewSeen', __APP_VERSION__);
 mem.set('judexp.notificationsAsked', '1');
 if (params.get('pin')) mem.set('judexp.pin', params.get('pin')!);
 if (params.get('sync') !== 'none') {

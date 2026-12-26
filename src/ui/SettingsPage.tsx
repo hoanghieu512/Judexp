@@ -4,6 +4,7 @@ import type { KhoChoice } from '../profile/settings';
 import { isLikelyDeviceId, looksLikeDeviceId, type SyncConfig } from '../sync/status';
 import VerdictMark, { type MarkColor } from './VerdictMark';
 import LogoLockup from './LogoLockup';
+import { WhatsNewEntry } from './WhatsNew';
 import './ui.css';
 
 const LIGHT: Record<SyncState, string> = {
@@ -228,7 +229,7 @@ export default function SettingsPage({
         onBlur={(e) => onPin(e.target.value.trim() === '' ? null : e.target.value.trim())}
       />
       <p className="jx-sub">PIN chỉ chặn người cầm máy, nó không mã hoá dữ liệu trong kho.</p>
-      <p className="jx-sub">Judexp phiên bản {__APP_VERSION__}</p>
+      <WhatsNewEntry />
 
       {notifications !== 'unknown' && (
         <>

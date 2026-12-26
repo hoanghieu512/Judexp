@@ -6,3 +6,12 @@ import { afterEach } from 'vitest';
 // registers itself. Without this every render stacks onto the previous
 // test's DOM and queries start finding two of everything.
 afterEach(cleanup);
+
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+  if (!this.open) return;
+  this.open = false;
+  this.dispatchEvent(new Event('close'));
+};

@@ -8,6 +8,7 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
 
 ## [Unreleased]
 ### Added
+- **Bảng "Có gì mới"** theo khuôn Gu Library 1.42.0: tự hiện một lần sau khi cập nhật, kể tối đa 3 bản chưa xem, và mở lại được từ Cài đặt, mục Máy này (3 bản gần nhất; nút này thay dòng "Judexp phiên bản X"). Ghi chú viết tay ở `src/whatsNew/notes.ts`; thiếu ghi chú cho phiên bản trong `package.json` thì test đỏ. Bản đã xem nhớ trong Preferences (`judexp.whatsNewSeen`), chỉ ghi khi bảng được đóng. Không hiện trước khi qua PIN hay khi chưa chọn kho. Dùng `<dialog>` của trình duyệt vì app không có sheet nào (`src/ui/WhatsNew.tsx`). Trang thử chỉ tự hiện bảng khi thêm `?news=1`, để không chen vào kịch bản của bot. `package.json` lên 0.3.1, chưa gắn tag.
 - **Trang web thử cho bot test phụ**: `npm run build:web` đóng gói harness (`docs/design/watercolor/tools/harness`) thành web tĩnh ở `dist-web/`: đúng `AppShell` của app, kho giả trong bộ nhớ, dữ liệu mẫu cho luật khóa mới, nhãn "Bản thử" kèm phiên bản git. Kịch bản 32 ca ở `docs/testing/web-test-script.md` (22 ca đầu tiên, thêm 10 ca cho các lỗi sửa sau đó). Trước đó harness chỉ chạy được ở chế độ dev: khi đóng gói, `await import` tách `plugins/saf` thành file riêng chạy trước kho giả, nên app báo "Saf plugin is not implemented on web"; nay import tĩnh. Đã chạy 22 ca đầu trong trình duyệt của app Claude. Không thay e2e trên máy thật. Trang đang chạy ở https://judexp-test.pages.dev (Cloudflare Pages, 2026-12-26, bản `0367fd2`).
 ### Fixed
 - **Bản thử web đầu tiên tìm ra 11 lỗi, đợt 1 sửa 5 lỗi đó và 4 lỗi cùng họ** (bốn bản test của Grok, Gemini, Antigravity và Claude trên `0367fd2`; đệ tái hiện đủ 11 trước khi sửa):
@@ -35,7 +36,8 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
   - Hai máy gộp ngược chiều không còn làm cả hai quán biến mất (`src/domain/reduce.ts`).
   - Dòng món ghi tên quán còn lại; ghi `pending.json` và câu trả lời "Không phải" theo hàng đợi (`src/storage/inTurn.ts`).
   - Còn treo: nhắc của món chỉ ghi tên món, chưa ghi quán; chưa có đường mở "Gỡ gộp" từ app.
-- Kiểm: 530 Vitest (95 test mới), `tsc -b`, build Vite và build web xanh. Bản `41a9094` cài đè lên UBS1 ngày 2026-12-27 (vẫn hiện 0.3.0): e2e 3/3, 18 unit của e2e và `testDebugUnitTest` xanh, kho QA thêm đúng 2 event, không còn nhắc hay câu trả lời treo. e2e chỉ dùng biển số, nên quán, món, gộp quán và "Tên gần giống" chưa thử tay trên máy. Chưa cài lên dGen1 và Redmi Note 9S.
+- Kiểm bảng "Có gì mới": 545 Vitest (15 test mới), xem trên web đóng gói ở 375 x 812 và 480 x 480. e2e đã sửa để đóng bảng ở lần mở đầu, chưa chạy lại trên UBS1.
+- Kiểm đợt 1: 530 Vitest (95 test mới), `tsc -b`, build Vite và build web xanh. Bản `41a9094` cài đè lên UBS1 ngày 2026-12-27 (vẫn hiện 0.3.0): e2e 3/3, 18 unit của e2e và `testDebugUnitTest` xanh, kho QA thêm đúng 2 event, không còn nhắc hay câu trả lời treo. e2e chỉ dùng biển số, nên quán, món, gộp quán và "Tên gần giống" chưa thử tay trên máy. Chưa cài lên dGen1 và Redmi Note 9S.
 
 ## [0.3.0] (2026-12-26): Giao diện Watercolor Sài Gòn, đêm tự bật theo máy · icon, logo và màn mở app xích lô · kho có folder khác hoa thường không còn bị báo lỗi
 ### Added
