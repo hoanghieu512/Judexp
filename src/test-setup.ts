@@ -7,6 +7,7 @@ import { afterEach } from 'vitest';
 // test's DOM and queries start finding two of everything.
 afterEach(cleanup);
 
+document.elementFromPoint ??= () => null;
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
   this.open = true;
 };

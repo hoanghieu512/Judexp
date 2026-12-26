@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import LookupPage from './ui/LookupPage';
 import QuickRateSheet from './ui/QuickRateSheet';
+import { draftAfterLookup, newDraft, type RateDraft } from './ui/rateDraft';
+import { blockStraySecondTaps } from './ui/strayTap';
 import EntityPage from './ui/EntityPage';
 import SettingsPage from './ui/SettingsPage';
 import MergePrompt from './ui/MergePrompt';
@@ -8,6 +10,7 @@ import PinGate from './ui/PinGate';
 import { WhatsNewNotice } from './ui/WhatsNew';
 import BootScreen from './ui/BootScreen';
 import { ensureKhoLayout, KhoUnreadableError, readWorkerLog, writeEvent, type KhoDeps, type KhoDirs } from './storage/kho';
+import { createWriteQueue } from './storage/writeQueue';
 import { loadIndex, rebuildIndex, type Snapshot } from './index/store';
 import type { SnapshotStore } from './index/snapshotStore';
 import type { ReminderNativePlugin } from './plugins/reminders';
@@ -95,7 +98,20 @@ function khoProblem(err: unknown, fallback: string): string {
   return `Không mở được kho: ${err instanceof Error ? err.message : String(err)}.${fallback}`;
 }
 
+function khoNotChanged(err: unknown, current: string): string {
+  const reason = err instanceof KhoUnreadableError ? 'Android không cho app đọc folder vừa chọn' : err instanceof Error ? err.message : String(err);
+  return `Chưa đổi được kho: ${reason}. Vẫn đang dùng kho ${current}.`;
+}
+
 type View = { name: 'lookup' } | { name: 'rate' } | { name: 'entity'; key: string } | { name: 'settings' };
+
+function isSameView(a: View, b: View): boolean {
+  return a.name === b.name && (a.name !== 'entity' || b.name !== 'entity' || a.key === b.key);
+}
+
+function contentOf(event: JudexpEvent): string {
+  return JSON.stringify({ ...event, eventId: '', createdAt: '' });
+}
 
 /**
  * What holds the app together: pick a kho, build the index from it, show a
@@ -137,6 +153,23 @@ export default function AppShell({
   const [author, setAuthorName] = useState('');
   const [pin, setPinValue] = useState<string | null>(null);
   const [view, setView] = useState<View>({ name: 'lookup' });
+  const shell = useRef<HTMLDivElement>(null);
+  const [inTurn] = useState(createWriteQueue);
+  const beingWritten = useRef(new Set<string>());
+  const failedWrites = useRef(0);
+  const openEvents = useRef<string | null>(null);
+  const refreshes = useRef({ started: 0, shown: 0 });
+  const [saving, setSaving] = useState(false);
+  const draft = useRef<RateDraft>(newDraft());
+  const query = useRef('');
+  const keepDraft = useCallback((changed: RateDraft) => {
+    draft.current = changed;
+  }, []);
+  useEffect(() => blockStraySecondTaps(document), []);
+  useLayoutEffect(() => {
+    if (shell.current) shell.current.scrollTop = 0;
+    if (view.name !== 'lookup') query.current = '';
+  }, [view]);
   const [notSame, setNotSame] = useState<string[]>([]);
   const [newRestaurant, setNewRestaurant] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -164,8 +197,15 @@ export default function AppShell({
     [rawDeps],
   );
 
+  const openKho = useCallback((layout: KhoDirs | null) => {
+    openEvents.current = layout?.events ?? null;
+    setDirs(layout);
+  }, []);
+
   const refresh = useCallback(
     async (layout: KhoDirs, fromScratch = false) => {
+      if (openEvents.current !== layout.events) return;
+      const turn = ++refreshes.current.started;
       const stored = await snapshots.read();
       let snapshot: Snapshot | null = null;
       if (!fromScratch && stored) {
@@ -180,6 +220,8 @@ export default function AppShell({
       const result = fromScratch
         ? await rebuildIndex(deps, layout.events)
         : await loadIndex(deps, layout.events, snapshot);
+      if (openEvents.current !== layout.events || turn < refreshes.current.shown) return;
+      refreshes.current.shown = turn;
       setState(result.state);
       setSkipped(result.skipped);
       try {
@@ -195,21 +237,29 @@ export default function AppShell({
 
   // Answers tapped on notifications become events here, the next time the app
   // is open with a readable kho. A failure keeps the answer for the next try.
+  const writeAnswers = useCallback(
+    async (layout: KhoDirs, who: Identity, khoUri: string) => {
+      const { written } = await settleAnswers(reminders.store, (e) => writeEvent(deps, layout.events, e), who, khoUri);
+      return written > 0;
+    },
+    [deps, reminders],
+  );
+
   const settle = useCallback(
     async (layout: KhoDirs, who: Identity, khoUri: string) => {
       if (settling.current) return;
       settling.current = true;
       try {
-        const { written } = await settleAnswers(reminders.store, (e) => writeEvent(deps, layout.events, e), who, khoUri);
-        if (written > 0) await refresh(layout);
-        setPending(pendingIn(await reminders.store.load(), khoUri, latestClock.current()));
+        if (await inTurn(() => writeAnswers(layout, who, khoUri))) await refresh(layout);
+        const waiting = await reminders.store.load();
+        if (openEvents.current === layout.events) setPending(pendingIn(waiting, khoUri, latestClock.current()));
       } catch (err) {
         deps.log(`could not settle reminder answers: ${(err as Error).message}`);
       } finally {
         settling.current = false;
       }
     },
-    [deps, refresh, reminders],
+    [deps, inTurn, refresh, reminders, writeAnswers],
   );
 
   // Asked once, right after the kho opens: never in the middle of a lookup,
@@ -247,19 +297,19 @@ export default function AppShell({
         if (chosen) {
           setNotSame(await getNotSame(chosen.rootUri, prefs));
           const layout = await ensureKhoLayout(deps, chosen.rootUri);
-          setDirs(layout);
+          openKho(layout);
           await refresh(layout);
           await settle(layout, { author: authorName, device: deviceId }, chosen.rootUri);
           await askNotificationsOnce();
         }
       } catch (err) {
         setProblem(khoProblem(err, ' Chọn lại folder kho bên dưới.'));
-        setDirs(null);
+        openKho(null);
       } finally {
         setReady(true);
       }
     })();
-  }, [deps, prefs, refresh, settle, askNotificationsOnce]);
+  }, [deps, prefs, openKho, refresh, settle, askNotificationsOnce]);
 
   // The app comes back to the foreground, or a minute passes: an answer may
   // have been tapped on a notification meanwhile.
@@ -300,27 +350,37 @@ export default function AppShell({
   }, [view.name, rootUri, deps]);
 
   async function pickKho() {
+    let layout: KhoDirs | null = null;
     try {
-      await pickKhoInner();
+      const { uri } = await Saf.pickFolder();
+      const choice: KhoChoice = { rootUri: uri, label: khoLabelFromUri(uri) };
+      if (!dirs) await rememberKho(choice);
+      layout = await ensureKhoLayout(deps, uri);
+      const pairs = await getNotSame(uri, prefs);
+      const name = await getAuthor(prefs);
+      await rememberKho(choice);
+      setNotSame(pairs);
+      setNewRestaurant(null);
+      setAuthorName(name);
+      if (openEvents.current !== layout.events) {
+        draft.current = newDraft();
+        setState(emptyState());
+        setSkipped([]);
+        setPending([]);
+      }
+      openKho(layout);
+      await refresh(layout);
+      // A first run reaches a kho here, not at start, so this is where it asks.
+      await askNotificationsOnce();
       setProblem(null);
     } catch (err) {
-      setProblem(khoProblem(err, ''));
+      setProblem(dirs && kho && !layout ? khoNotChanged(err, kho.label) : khoProblem(err, ''));
     }
   }
 
-  async function pickKhoInner() {
-    const { uri } = await Saf.pickFolder();
-    const choice: KhoChoice = { rootUri: uri, label: khoLabelFromUri(uri) };
+  async function rememberKho(choice: KhoChoice) {
     await setKho(choice, prefs);
     setKhoChoice(choice);
-    setNotSame(await getNotSame(uri, prefs));
-    setNewRestaurant(null);
-    setAuthorName(await getAuthor(prefs));
-    const layout = await ensureKhoLayout(deps, uri);
-    setDirs(layout);
-    await refresh(layout);
-    // A first run reaches a kho here, not at start, so this is where it asks.
-    await askNotificationsOnce();
   }
 
   async function onLookup(target: LookupTarget) {
@@ -353,51 +413,73 @@ export default function AppShell({
   }
 
   async function answerReminderOnce(reminder: Reminder, answer: Answer, dirs: KhoDirs) {
-    // An answer may already be queued from the notification: settle it first,
-    // and if that answered this lookup, do not write a second rating for it.
-    await settle(dirs, { author, device }, reminder.khoUri);
-    const stillWaiting = (await reminders.store.load()).some(
-      (r) => r.id === reminder.id && r.lookedUpAt === reminder.lookedUpAt && r.khoUri === reminder.khoUri,
-    );
-    if (!stillWaiting) {
+    const failuresBefore = failedWrites.current;
+    const isThisLookup = (r: Reminder) =>
+      r.id === reminder.id && r.lookedUpAt === reminder.lookedUpAt && r.khoUri === reminder.khoUri;
+    const showPending = (list: Reminder[]) => {
+      if (openEvents.current === dirs.events) setPending(pendingIn(list, reminder.khoUri, latestClock.current()));
+    };
+    const wrote = await inTurn(async () => {
+      let settled = false;
+      // An answer may already be queued from the notification: settle it first,
+      // and if that answered this lookup, do not write a second rating for it.
+      try {
+        settled = await writeAnswers(dirs, { author, device }, reminder.khoUri);
+      } catch (err) {
+        deps.log(`could not settle reminder answers: ${(err as Error).message}`);
+      }
+      const waiting = await reminders.store.load();
+      if (!waiting.some(isThisLookup)) {
+        showPending(waiting);
+        await reminders.native.cancel({ notificationId: reminder.notificationId }).catch(() => {});
+        return settled;
+      }
+      const event = eventFromAnswer(
+        {
+          answerId: crypto.randomUUID(),
+          reminderId: reminder.id,
+          kind: reminder.kind,
+          key: reminder.key,
+          label: reminder.label,
+          lookedUpAt: reminder.lookedUpAt,
+          expiresAt: reminder.expiresAt,
+          answer,
+          answeredAt: latestClock.current().toISOString(),
+          khoUri: reminder.khoUri,
+        },
+        { author, device },
+      );
+      if (event) {
+        try {
+          await writeEvent(deps, dirs.events, event);
+        } catch (err) {
+          // The reminder stays, so the same tap can be made again later.
+          failedWrites.current += 1;
+          setProblem(`Chưa ghi được lần chấm này: ${(err as Error).message}. Thử lại khi kho đọc được.`);
+          return settled;
+        }
+      }
+      for (const older of await reminders.store.answers()) {
+        const isSameLookup =
+          older.reminderId === reminder.id && older.lookedUpAt === reminder.lookedUpAt && older.khoUri === reminder.khoUri;
+        if (isSameLookup) await reminders.store.clearAnswer(older.answerId);
+      }
+      showPending(await updatePending(reminders.store, (list) => list.filter((r) => !isThisLookup(r))));
       await reminders.native.cancel({ notificationId: reminder.notificationId }).catch(() => {});
-      return;
+      return settled || event !== null;
+    });
+    if (wrote) await showWritten(dirs, failuresBefore);
+  }
+
+  async function showWritten(dirs: KhoDirs, failuresBefore: number) {
+    try {
+      await refresh(dirs);
+      if (failedWrites.current === failuresBefore) setProblem(null);
+    } catch (err) {
+      setProblem(
+        `Đã ghi lần chấm này vào kho, nhưng chưa đọc lại được kho: ${(err as Error).message}. Nó sẽ hiện khi mở lại app.`,
+      );
     }
-    const event = eventFromAnswer(
-      {
-        answerId: crypto.randomUUID(),
-        reminderId: reminder.id,
-        kind: reminder.kind,
-        key: reminder.key,
-        label: reminder.label,
-        lookedUpAt: reminder.lookedUpAt,
-        expiresAt: reminder.expiresAt,
-        answer,
-        answeredAt: latestClock.current().toISOString(),
-        khoUri: reminder.khoUri,
-      },
-      { author, device },
-    );
-    if (event) {
-      try {
-        await writeEvent(deps, dirs.events, event);
-      } catch (err) {
-        // The reminder stays, so the same tap can be made again later.
-        setProblem(`Chưa ghi được lần chấm này: ${(err as Error).message}. Thử lại khi kho đọc được.`);
-        return;
-      }
-      try {
-        await refresh(dirs);
-        setProblem(null);
-      } catch (err) {
-        setProblem(`Đã ghi lần chấm này vào kho, nhưng chưa đọc lại được kho: ${(err as Error).message}. Nó sẽ hiện khi mở lại app.`);
-      }
-    }
-    const rest = await updatePending(reminders.store, (list) =>
-      list.filter((r) => !(r.id === reminder.id && r.lookedUpAt === reminder.lookedUpAt && r.khoUri === reminder.khoUri)),
-    );
-    setPending(pendingIn(rest, reminder.khoUri, latestClock.current()));
-    await reminders.native.cancel({ notificationId: reminder.notificationId }).catch(() => {});
   }
 
   function ratedBy(event: JudexpEvent): { kind: EntityKind; keys: string[] } | null {
@@ -437,7 +519,7 @@ export default function AppShell({
         return answered.length === 0 ? list : list.filter((r) => !isAnswered(r));
       });
       if (answered.length === 0) return;
-      setPending(pendingIn(rest, kho.rootUri, latestClock.current()));
+      if (openEvents.current === dirs?.events) setPending(pendingIn(rest, kho.rootUri, latestClock.current()));
       for (const r of answered) await reminders.native.cancel({ notificationId: r.notificationId });
     } catch (err) {
       deps.log(`could not clear an answered reminder: ${(err as Error).message}`);
@@ -464,31 +546,45 @@ export default function AppShell({
       setProblem('Chưa ghi được: chưa chọn kho.');
       return;
     }
+    const content = contentOf(event);
+    if (beingWritten.current.has(content)) return;
+    beingWritten.current.add(content);
+    const isRating = event.type === 'encounter';
+    const ratedDraft = draft.current.newPlaceKey;
+    const failuresBefore = failedWrites.current;
+    if (isRating) setSaving(true);
     try {
-      await writeEvent(deps, dirs.events, event);
-    } catch (err) {
-      // Staying on the sheet matters: a silent failure invites a second tap,
-      // and the second tap would write a second event for the same ride.
-      setProblem(`Chưa ghi được lần chấm này: ${(err as Error).message}. Thử lại khi kho đọc được.`);
-      return;
-    }
+      const written = await inTurn(async () => {
+        try {
+          await writeEvent(deps, dirs.events, event);
+        } catch (err) {
+          // Staying on the sheet matters: a silent failure invites a second tap,
+          // and the second tap would write a second event for the same ride.
+          failedWrites.current += 1;
+          setProblem(`Chưa ghi được lần chấm này: ${(err as Error).message}. Thử lại khi kho đọc được.`);
+          return false;
+        }
 
-    // From here the rating is in the kho. Whatever fails next must not read
-    // as "not written", or the second tap writes the same ride twice.
-    setView({ name: 'lookup' });
-    if (event.type === 'encounter') {
-      const ref = event.entityRef;
-      setNewRestaurant(ref?.kind === 'restaurant' && !state.entities.has(ref.key) ? ref.key : null);
+        // From here the rating is in the kho. Whatever fails next must not read
+        // as "not written", or the second tap writes the same ride twice.
+        if (isRating && draft.current.newPlaceKey === ratedDraft) draft.current = newDraft();
+        setView((current) => (isSameView(current, view) ? { name: 'lookup' } : current));
+        if (openEvents.current === dirs.events) {
+          if (event.type === 'merge') setNewRestaurant(null);
+          if (isRating) {
+            const ref = event.entityRef;
+            setNewRestaurant(ref?.kind === 'restaurant' && !state.entities.has(ref.key) ? ref.key : null);
+          }
+        }
+        await forgetReminderAnsweredBy(event);
+        return true;
+      });
+      if (!written) return;
+    } finally {
+      beingWritten.current.delete(content);
+      if (isRating) setSaving(false);
     }
-    await forgetReminderAnsweredBy(event);
-    try {
-      await refresh(dirs);
-      setProblem(null);
-    } catch (err) {
-      setProblem(
-        `Đã ghi lần chấm này vào kho, nhưng chưa đọc lại được kho: ${(err as Error).message}. Nó sẽ hiện khi mở lại app.`,
-      );
-    }
+    await showWritten(dirs, failuresBefore);
   }
 
   const asked = newRestaurant === null ? undefined : state.entities.get(newRestaurant);
@@ -555,15 +651,21 @@ export default function AppShell({
     );
   }
 
+  const openRating = () => {
+    if (view.name === 'lookup') draft.current = draftAfterLookup(draft.current, query.current);
+    setView({ name: 'rate' });
+  };
+  const openLookup = () => setView({ name: 'lookup' });
+
   return (
     <PinGate pin={pin}>
       <WhatsNewNotice prefs={prefs} />
-      <div className="jx-app">
+      <div className="jx-app" ref={shell}>
       <nav className="jx-nav">
-        <button type="button" className="jx-nav-item" data-selected={view.name === 'lookup'} onClick={() => setView({ name: 'lookup' })}>
+        <button type="button" className="jx-nav-item" data-selected={view.name === 'lookup'} onClick={openLookup}>
           Tra cứu
         </button>
-        <button type="button" className="jx-nav-item" data-selected={view.name === 'rate'} onClick={() => setView({ name: 'rate' })}>
+        <button type="button" className="jx-nav-item" data-selected={view.name === 'rate'} onClick={openRating}>
           Chấm nhanh
         </button>
         <button type="button" className="jx-nav-item" data-selected={view.name === 'settings'} onClick={() => setView({ name: 'settings' })}>
@@ -581,11 +683,23 @@ export default function AppShell({
           reminders={pending}
           onAnswer={answerReminder}
           question={mergeQuestion}
+          onQuery={(typed) => {
+            query.current = typed;
+          }}
         />
       )}
 
       {view.name === 'rate' && (
-        <QuickRateSheet author={author} device={device} onSave={save} state={state} />
+        <QuickRateSheet
+          author={author}
+          device={device}
+          onSave={save}
+          state={state}
+          now={now}
+          draft={draft.current}
+          onDraft={keepDraft}
+          saving={saving}
+        />
       )}
 
       {view.name === 'entity' && (
@@ -598,6 +712,7 @@ export default function AppShell({
           onSave={save}
           notSame={notSame}
           onNotSame={rememberNotSame}
+          onBack={openLookup}
         />
       )}
 

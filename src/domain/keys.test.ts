@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, bareRestaurantKey, dishKey } from './keys';
+import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, bareRestaurantKey, dishKey, couldBePlate } from './keys';
 
 describe('normalizePlate', () => {
   it('strips separators and upper-cases', () => {
@@ -202,5 +202,19 @@ describe('dishKey', () => {
   it('is empty until both the restaurant and the dish are known', () => {
     expect(dishKey('', 'Phở bò')).toBe('');
     expect(dishKey('pho hoa', ' ')).toBe('');
+  });
+});
+
+describe('couldBePlate', () => {
+  it('takes plates of any kind, whole or being typed', () => {
+    for (const raw of ['', '5', '59H1-234.56', '59MĐ1-999.88', '00E000002', 'TM 12-34', '80-123-NG-45']) {
+      expect(couldBePlate(raw), raw).toBe(true);
+    }
+  });
+
+  it('refuses names', () => {
+    for (const raw of ['Phở Cồ Huế', 'Phở 24', 'Pho 24', 'KFC', 'Quan 1', 'xe #1']) {
+      expect(couldBePlate(raw), raw).toBe(false);
+    }
   });
 });

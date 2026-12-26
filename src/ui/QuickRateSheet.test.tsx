@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import QuickRateSheet from './QuickRateSheet';
+import { newDraft } from './rateDraft';
 import { applyEvents, emptyState } from '../domain/reduce';
 import type { EntityRef, JudexpEvent } from '../domain/events';
 
@@ -303,5 +304,143 @@ describe('QuickRateSheet, things already in the kho', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Quán Ngon' }));
     fireEvent.click(saveButton());
     expect(savedRef(onSave)?.key).toBe('quán ngon::bun cha');
+  });
+});
+
+describe('QuickRateSheet, a name typed as a plate', () => {
+  const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('does not save it, and moves it to a restaurant in one tap', () => {
+    const onSave = vi.fn<(e: JudexpEvent) => void>();
+    render(<QuickRateSheet author="huynh" device="zflip4" onSave={onSave} />);
+    type(/biển số/i, 'Phở Cồ Huế');
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByText(/không giống biển số/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Đây là quán' }));
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('Phở Cồ Huế');
+    expect(screen.queryByText(/không giống biển số/i)).toBeNull();
+    fireEvent.click(saveButton());
+    expect(onSave.mock.calls[0][0].entityRef).toMatchObject({ kind: 'restaurant', key: 'pho co hue' });
+  });
+
+  it('says nothing while a plate is being typed, but waits for enough of it', () => {
+    setup();
+    type(/biển số/i, '5');
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(screen.queryByText(/không giống biển số/i)).toBeNull();
+    expect(saveButton()).toBeDisabled();
+  });
+});
+
+describe('QuickRateSheet, what is still missing', () => {
+  const missing = () => screen.queryByTestId('missing')?.textContent ?? null;
+
+  it('says it next to the save button until everything is there', () => {
+    setup();
+    expect(missing()).toBe('Còn thiếu: biển số, Tốt, Ổn hay Xấu.');
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(missing()).toBe('Còn thiếu: biển số.');
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '59H1-234.56' } });
+    expect(missing()).toBeNull();
+  });
+
+  it('names the restaurant of a dish', () => {
+    render(<QuickRateSheet kind="dish" author="huynh" device="zflip4" onSave={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText(/tên món/i), { target: { value: 'Phở bò' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(missing()).toBe('Còn thiếu: quán có món này.');
+  });
+});
+
+describe('QuickRateSheet, own tags', () => {
+  const ownTag = (value: string) => fireEvent.change(screen.getByLabelText(/tag riêng/i), { target: { value } });
+
+  it('shows a tag once added, and drops it again on a tap', () => {
+    const { onSave } = setup();
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '59H1-234.56' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    for (const tag of ['xe thơm', 'nhạc hay']) {
+      ownTag(tag);
+      fireEvent.click(screen.getByRole('button', { name: 'Thêm tag' }));
+    }
+    expect(screen.getByRole('button', { name: 'xe thơm' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'xe thơm' }));
+    fireEvent.click(saveButton());
+    expect(onSave.mock.calls[0][0].tags).toEqual(['nhạc hay']);
+  });
+
+  it('keeps both tags when two taps land before the form is drawn again', () => {
+    setup();
+    act(() => {
+      screen.getByRole('button', { name: 'đúng đường' }).click();
+      screen.getByRole('button', { name: 'chạy ẩu' }).click();
+    });
+    expect(screen.getByRole('button', { name: 'đúng đường' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'chạy ẩu' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('saves a tag typed but not added yet', () => {
+    const { onSave } = setup();
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '59H1-234.56' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    ownTag(' tài xế vui ');
+    fireEvent.click(saveButton());
+    expect(onSave.mock.calls[0][0].tags).toEqual(['tài xế vui']);
+  });
+});
+
+describe('QuickRateSheet, two places with one name', () => {
+  it('tells them apart by colour, last meeting and tags', () => {
+    const place = (key: string, createdAt: string, verdict: 'good' | 'bad', tags: string[]): JudexpEvent => ({
+      schemaVersion: 1,
+      eventId: key,
+      type: 'encounter',
+      author: 'huynh',
+      device: 'zflip4',
+      createdAt,
+      visibility: 'private',
+      entityRef: { kind: 'place', key, label: 'Công viên Hoa' },
+      verdict,
+      tags,
+    });
+    const state = applyEvents(emptyState(), [
+      place('place-1', '2026-10-16T10:00:00Z', 'good', []),
+      place('place-2', '2026-10-15T10:00:00Z', 'bad', ['ồn']),
+    ]);
+    setup('place', { state, now: new Date('2026-10-16T12:00:00Z') });
+    fireEvent.change(screen.getByLabelText(/tên địa điểm/i), { target: { value: 'Công viên Hoa' } });
+    expect(screen.getByRole('button', { name: 'Công viên Hoa, 1 lần gặp, tốt, hôm nay' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Công viên Hoa, 1 lần gặp, xấu, hôm qua, ồn' })).toBeInTheDocument();
+  });
+});
+
+describe('QuickRateSheet, a kept draft', () => {
+  it('forgets a picked place that this kho does not have', () => {
+    const known: JudexpEvent = {
+      schemaVersion: 1,
+      eventId: 'here',
+      type: 'encounter',
+      author: 'huynh',
+      device: 'zflip4',
+      createdAt: '2026-10-16T10:00:00Z',
+      visibility: 'private',
+      entityRef: { kind: 'place', key: 'place-here', label: 'Công viên Hoa' },
+      verdict: 'good',
+      tags: [],
+    };
+    const draft = { ...newDraft('place'), raw: 'Công viên Hoa', pickedPlace: 'place-elsewhere', verdict: 'good' as const };
+    setup('place', { state: applyEvents(emptyState(), [known]), draft });
+    expect(saveButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Địa điểm khác, trùng tên' }));
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('cannot be changed while it is being saved', () => {
+    setup('driver', { saving: true, draft: { ...newDraft(), raw: '59H1-234.56', verdict: 'good' as const } });
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByLabelText(/biển số/i)).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Chấm xấu' })).toBeDisabled();
+    expect(screen.getByText('Đang lưu...')).toBeInTheDocument();
   });
 });

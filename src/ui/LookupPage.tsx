@@ -43,11 +43,13 @@ export default function LookupPage({
   reminders = [],
   onAnswer = () => {},
   question,
+  onQuery,
 }: {
   state: State;
   now: Date;
   onOpen?: (key: string) => void;
   question?: ReactNode;
+  onQuery?: (query: string) => void;
   reminders?: Reminder[];
   onAnswer?: (reminder: Reminder, answer: Answer) => void;
   /** A lookup that clearly names one entity has finished (§9.3 reminder). */
@@ -117,7 +119,10 @@ export default function LookupPage({
         className="jx-search"
         placeholder="Biển số hoặc tên quán"
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          onQuery?.(e.target.value);
+        }}
       />
 
       {typing ? (

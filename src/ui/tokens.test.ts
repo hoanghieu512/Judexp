@@ -121,3 +121,19 @@ describe('Watercolor frame', () => {
     expect(rule('.jx-problem')).toMatch(/background:\s*var\(--jx-bad-soft\)/);
   });
 });
+
+describe('long names and tight rows', () => {
+  it('breaks a name without spaces instead of letting it run out of its card', () => {
+    expect(rule('.jx-screen')).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
+  it('keeps short button labels on one line', () => {
+    expect(rule('.jx-nav-item')).toMatch(/white-space:\s*nowrap/);
+    expect(rule('.jx-add-tag')).toMatch(/white-space:\s*nowrap/);
+  });
+
+  it('shows whether the save button can be used', () => {
+    expect(rule('.jx-save')).toMatch(/background:\s*var\(--jx-accent\)/);
+    expect(css).toMatch(/\.jx-save:disabled\s*{[^}]*border:[^;]*dashed/);
+  });
+});

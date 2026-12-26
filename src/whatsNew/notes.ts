@@ -2,6 +2,18 @@ import type { ReleaseNote } from './select';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.3.2',
+    date: '27/12/2026',
+    items: [
+      { kind: 'fix', text: 'Lỡ bấm hai lần vào Lưu không còn ghi thành hai lần gặp. Bấm hai lần ở "Chờ chấm" cũng không chấm lây sang xe bên dưới.' },
+      { kind: 'fix', text: 'Gõ tên quán mà quên đổi từ Xe sang Quán thì app nhắc và chuyển giúp, không lưu nhầm thành một chiếc xe nữa.' },
+      { kind: 'improve', text: 'Đang chấm dở mà qua màn khác, quay lại chữ vẫn còn. Vừa tra một biển số thì Chấm nhanh điền sẵn biển đó.' },
+      { kind: 'improve', text: 'Tag riêng hiện ra ngay khi thêm, chạm vào là bỏ. Tag gõ rồi mà quên bấm "Thêm tag" vẫn được lưu.' },
+      { kind: 'improve', text: 'Hồ sơ mở ra từ đầu trang, ghi đúng tên quán và món, có nút "Quay lại".' },
+      { kind: 'improve', text: 'Nút Lưu sáng lên khi bấm được, chưa bấm được thì app nói còn thiếu gì.' },
+    ],
+  },
+  {
     version: '0.3.1',
     date: '27/12/2026',
     items: [

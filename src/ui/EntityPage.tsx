@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { entityColor } from '../domain/color';
+import { displayName } from '../domain/displayName';
 import { COLOR_LABELS, COLOR_MARKS } from './EntityRow';
 import { mergeCandidates, pairId } from '../domain/merge';
 import { newEncounter, type JudexpEvent, type Verdict } from '../domain/events';
@@ -24,6 +25,7 @@ export default function EntityPage({
   onSave,
   notSame = NO_PAIRS,
   onNotSame = () => {},
+  onBack,
 }: {
   state: State;
   entityKey: string;
@@ -33,6 +35,7 @@ export default function EntityPage({
   onSave: (event: JudexpEvent) => void;
   notSame?: string[];
   onNotSame?: (pair: string) => void;
+  onBack?: () => void;
 }) {
   const entity = state.entities.get(entityKey);
   const [editing, setEditing] = useState<string | null>(null);
@@ -42,7 +45,20 @@ export default function EntityPage({
     [state, entity, notSame],
   );
 
-  if (!entity) return <p className="jx-empty">Không còn hồ sơ này.</p>;
+  const back = onBack && (
+    <button type="button" className="jx-tag jx-back" onClick={onBack}>
+      Quay lại
+    </button>
+  );
+  if (!entity) {
+    return (
+      <div className="jx-screen">
+        {back}
+        <p className="jx-empty">Không còn hồ sơ này.</p>
+      </div>
+    );
+  }
+  const survivor = entity.mergedInto && state.entities.get(entity.mergedInto);
 
   const encounters = [...entity.encounters].sort((a, b) => instant(b.happenedAt) - instant(a.happenedAt));
 
@@ -86,6 +102,7 @@ export default function EntityPage({
 
   return (
     <div className="jx-screen">
+      {back}
       <div className="jx-row">
         <VerdictMark
           color={entityColor(entity)}
@@ -94,10 +111,12 @@ export default function EntityPage({
         />
         <KindIcon kind={entity.kind} size={32} />
         <span>
-          <span className={entity.kind === 'driver' ? 'jx-plate' : 'jx-name'}>{entityKey}</span>
+          <span className={entity.kind === 'driver' ? 'jx-plate' : 'jx-name'} data-testid="entity-title">
+            {entity.kind === 'driver' ? entityKey : displayName(entity)}
+          </span>
           <span className="jx-sub" data-testid="labels">
             {' '}
-            Từng thấy tên: {entity.labels.join(', ') || 'chưa có tên'}
+            {entity.restaurantLabel && `ở ${entity.restaurantLabel}. `}Từng thấy tên: {entity.labels.join(', ') || 'chưa có tên'}
           </span>
         </span>
       </div>
@@ -113,7 +132,7 @@ export default function EntityPage({
 
       {entity.mergedInto && (
         <div className="jx-prompt">
-          <p className="jx-sub">Đã gộp vào {entity.mergedInto}.</p>
+          <p className="jx-sub">Đã gộp vào {survivor ? displayName(survivor) : entity.mergedInto}.</p>
           <button type="button" className="jx-row" onClick={undoMerge}>
             Gỡ gộp
           </button>

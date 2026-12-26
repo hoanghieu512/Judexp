@@ -180,3 +180,39 @@ describe('EntityPage, "Không phải"', () => {
     expect(screen.queryByText(/có phải cùng một quán/i)).not.toBeInTheDocument();
   });
 });
+
+describe('EntityPage, the head', () => {
+  const head = () => screen.getByTestId('entity-title');
+
+  it('is titled by name, not by key', () => {
+    show(stateWith(met('pho hoa pasteur', 'Phở Hòa Pasteur', 'good')), 'pho hoa pasteur');
+    expect(head()).toHaveTextContent('Phở Hòa Pasteur');
+  });
+
+  it('says where a dish is eaten', () => {
+    const entityRef = { kind: 'dish' as const, key: 'quán ngon::pho bo', label: 'Phở bò', restaurantLabel: 'Quán Ngon' };
+    show(stateWith(met(entityRef.key, 'Phở bò', 'good', { entityRef })), entityRef.key);
+    expect(head()).toHaveTextContent('Phở bò');
+    expect(screen.getByTestId('labels')).toHaveTextContent('ở Quán Ngon');
+  });
+
+  it('keeps the plate as the title of a driver', () => {
+    const entityRef = { kind: 'driver' as const, key: '59H123456', label: 'Nguyễn Văn Tâm' };
+    show(stateWith(met('59H123456', 'Nguyễn Văn Tâm', 'good', { entityRef })), '59H123456');
+    expect(head()).toHaveTextContent('59H123456');
+  });
+
+  it('names the restaurant it was merged into', () => {
+    const merge = met('', '', null, { type: 'merge', fromKey: 'ngon', intoKey: 'quán ngon', entityRef: null, verdict: undefined });
+    show(stateWith(met('ngon', 'Ngon', 'good'), met('quán ngon', 'Quán Ngon', 'good'), merge), 'ngon');
+    expect(screen.getByText('Đã gộp vào Quán Ngon.')).toBeInTheDocument();
+  });
+
+  it('has a way back', () => {
+    const onBack = vi.fn();
+    const state = stateWith(met('pho hoa', 'Phở Hòa', 'good'));
+    render(<EntityPage state={state} entityKey="pho hoa" now={NOW} author="huynh" device="zflip4" onSave={vi.fn()} onBack={onBack} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});

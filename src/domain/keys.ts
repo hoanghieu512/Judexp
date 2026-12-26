@@ -39,11 +39,12 @@ export function normalizePlate(raw: string): string {
  * Only wording depends on this; search treats every query both ways.
  */
 export function looksLikePlate(raw: string): boolean {
-  if (!PLATE_TEXT.test(raw.trim())) return false;
-  const compact = normalizePlate(raw);
-  const digits = compact.replace(/[^0-9]/g, '').length;
-  const letters = compact.length - digits;
-  return digits >= 2 && letters <= 2;
+  return raw.trim() !== '' && couldBePlate(raw) && normalizePlate(raw).replace(/[^0-9]/g, '').length >= 2;
+}
+
+export function couldBePlate(raw: string): boolean {
+  if (raw.trim() === '') return true;
+  return PLATE_TEXT.test(raw.trim()) && normalizePlate(raw).replace(/[0-9]/g, '').length <= 2;
 }
 
 /**

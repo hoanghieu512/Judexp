@@ -45,7 +45,7 @@ export default defineConfig(({ command }) => {
     root: import.meta.dirname,
     base: './',
     publicDir: building ? false : 'public',
-    plugins: [react(), ...(building ? [webTestPage(version)] : [])],
+    plugins: [react(), ...(building ? [webTestPage(`${appVersion} (${version})`)] : [])],
     define: { __APP_VERSION__: JSON.stringify(appVersion) },
     resolve: { alias: { '@app': path.join(repo, 'src') } },
     build: { outDir: path.join(repo, 'dist-web'), emptyOutDir: true, chunkSizeWarningLimit: 2000 },

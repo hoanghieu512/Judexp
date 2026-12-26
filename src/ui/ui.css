@@ -25,6 +25,7 @@ html, body, #root { height: 100%; }
 :where(.jx-app) :where(button, input) { font-family: inherit; }
 
 .jx-screen {
+  overflow-wrap: anywhere;
   background: transparent;
   color: var(--jx-text);
   font-family: var(--jx-font);
@@ -34,6 +35,8 @@ html, body, #root { height: 100%; }
   flex-direction: column;
   gap: var(--jx-space-4);
 }
+
+.jx-form { margin: 0; border: 0; min-width: 0; }
 
 .jx-search {
   width: 100%;
@@ -260,7 +263,8 @@ html, body, #root { height: 100%; }
 .jx-nav-item {
   min-height: var(--jx-touch-min);
   flex: 1;
-  padding: 0 var(--jx-space-3);
+  padding: 0 var(--jx-space-1);
+  white-space: nowrap;
   border-radius: 999px;
   background: var(--jx-surface);
   border: 1.5px solid var(--jx-nav-border);
@@ -284,6 +288,25 @@ html, body, #root { height: 100%; }
   border-radius: var(--jx-radius-card);
   color: var(--jx-text);
   font-size: var(--jx-text-sm);
+}
+
+.jx-add-tag { flex: none; white-space: nowrap; min-height: var(--jx-touch-min); }
+.jx-back { align-self: flex-start; min-height: var(--jx-touch-min); padding: 0 var(--jx-space-4); }
+
+.jx-save {
+  justify-content: center;
+  background: var(--jx-accent);
+  border-color: var(--jx-accent);
+  color: var(--jx-text-on-accent);
+  font-size: var(--jx-text-md);
+  font-weight: var(--jx-weight-heavy);
+}
+
+.jx-save:disabled {
+  background: transparent;
+  border: 1.5px dashed var(--jx-dash);
+  box-shadow: none;
+  color: var(--jx-text-dim);
 }
 
 /* The save button stands out only while there is something to save. */

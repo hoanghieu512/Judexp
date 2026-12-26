@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AppShell from './AppShell';
+import { Saf } from './plugins/saf';
 import type { KhoDeps } from './storage/kho';
 import type { PrefsStore } from './profile/settings';
 import type { SafEntry } from './plugins/saf';
@@ -811,5 +812,365 @@ describe('AppShell, what is new', () => {
     await screen.findByRole('button', { name: /chọn folder kho/i });
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+});
+
+describe('AppShell, hurried taps', () => {
+  const prefs = () => fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.whatsNewSeen': __APP_VERSION__ });
+  const tap = (element: HTMLElement, timeStamp: number) => {
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: 100, clientY: 100, detail: 1 });
+    Object.defineProperty(event, 'timeStamp', { value: timeStamp });
+    fireEvent(element, event);
+  };
+
+  it('writes one rating when the save button is tapped twice on a slow kho', async () => {
+    const { deps, files } = fakeKho();
+    const write = deps.saf.writeFile;
+    let release: () => void = () => {};
+    const slow = new Promise<void>((r) => {
+      release = r;
+    });
+    deps.saf.writeFile = async (...args: Parameters<typeof write>) => {
+      await slow;
+      return write(...args);
+    };
+    render(<AppShell deps={deps} prefs={prefs()} snapshots={memorySnapshots()} reminders={noReminders()} clock={() => NOW} />);
+    fireEvent.click(await screen.findByRole('button', { name: /chấm nhanh/i }));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '51F-777.78' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    release();
+    await screen.findByTestId('entity-51F77778');
+    expect(files.size).toBe(1);
+  });
+
+  it('can save again after a write that failed', async () => {
+    const { deps, files } = fakeKho();
+    const write = deps.saf.writeFile;
+    deps.saf.writeFile = async () => {
+      deps.saf.writeFile = write;
+      throw new Error('disk full');
+    };
+    render(<AppShell deps={deps} prefs={prefs()} snapshots={memorySnapshots()} reminders={noReminders()} clock={() => NOW} />);
+    fireEvent.click(await screen.findByRole('button', { name: /chấm nhanh/i }));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '51F-777.78' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByText(/chưa ghi được/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByTestId('entity-51F77778');
+    expect(files.size).toBe(1);
+  });
+
+  it('does not rate the next reminder with the second tap', async () => {
+    const { deps, files } = fakeKho();
+    const waiting = ['59H1-234.56', '51F-990.01'].map((label, i) =>
+      reminderFor({ kind: 'driver', key: label.replace(/[^0-9A-Z]/g, ''), label }, new Date(NOW.getTime() - i * 60_000), ROOT_URI),
+    );
+    const r = fakeReminders({ pending: waiting });
+    render(<AppShell deps={deps} prefs={prefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    tap(await screen.findByRole('button', { name: 'Chấm xấu cho 59H1-234.56' }), 1000);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Chấm xấu cho 59H1-234.56' })).toBeNull());
+    tap(screen.getByRole('button', { name: 'Chấm xấu cho 51F-990.01' }), 1250);
+    await act(() => new Promise((r) => setTimeout(r, 0)));
+    expect(files.size).toBe(1);
+    expect(r.state.pending.map((p) => p.label)).toEqual(['51F-990.01']);
+  });
+});
+
+describe('AppShell, moving between screens', () => {
+  const go = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+  const open = async () => {
+    const kho = fakeKho();
+    render(
+      <AppShell
+        deps={kho.deps}
+        prefs={fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.whatsNewSeen': __APP_VERSION__ })}
+        snapshots={memorySnapshots()}
+        reminders={noReminders()}
+        clock={() => NOW}
+      />,
+    );
+    await screen.findByRole('searchbox');
+    return kho;
+  };
+  const plate = () => screen.getByLabelText(/biển số/i);
+  const look = (value: string) => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+
+  it('keeps what was typed in the rating sheet, until it is saved', async () => {
+    await open();
+    go(/chấm nhanh/i);
+    fireEvent.change(plate(), { target: { value: '51F-777.77' } });
+    fireEvent.change(screen.getByLabelText(/ghi chú/i), { target: { value: 'xe thơm' } });
+    go(/tra cứu/i);
+    look('60B-123.45');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('51F-777.77');
+    expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('xe thơm');
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByTestId('entity-51F77777');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('');
+  });
+
+  it('starts the rating sheet with the plate just looked up, never with an older one', async () => {
+    await open();
+    look('60B-123.45');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('60B-123.45');
+    go(/tra cứu/i);
+    look('51F-777.77');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('51F-777.77');
+    go(/tra cứu/i);
+    look('phở');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('');
+  });
+
+  it('opens every screen from its top, and leads back from a record', async () => {
+    await open();
+    go(/chấm nhanh/i);
+    fireEvent.change(plate(), { target: { value: '51F-777.77' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    const row = await screen.findByTestId('entity-51F77777');
+    const shell = document.querySelector('.jx-app') as HTMLElement;
+    shell.scrollTop = 600;
+    fireEvent.click(row);
+    expect(screen.getByTestId('entity-title')).toHaveTextContent('51F77777');
+    expect(shell.scrollTop).toBe(0);
+    go(/quay lại/i);
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+  });
+});
+
+describe('AppShell, while the kho is still writing', () => {
+  const settled = () => act(() => new Promise((r) => setTimeout(r, 0)));
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+  async function open(pending: Reminder[] = []) {
+    const { deps, files } = fakeKho();
+    const write = deps.saf.writeFile;
+    const gates: Array<{ pass: () => void; fail: () => void }> = [];
+    let slow = false;
+    deps.saf.writeFile = async (...args: Parameters<typeof write>) => {
+      if (slow) await new Promise<void>((pass, reject) => gates.push({ pass, fail: () => reject(new Error('disk full')) }));
+      return write(...args);
+    };
+    const r = fakeReminders({ pending });
+    render(
+      <AppShell
+        deps={deps}
+        prefs={fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.whatsNewSeen': __APP_VERSION__ })}
+        snapshots={memorySnapshots()}
+        reminders={r.reminders}
+        clock={() => NOW}
+      />,
+    );
+    await screen.findByRole('searchbox');
+    return {
+      gates,
+      reminders: r.state,
+      slowDown: () => {
+        slow = true;
+      },
+      events: () => [...files.values()].map((content) => JSON.parse(content)),
+    };
+  }
+
+  async function rate(plate: string) {
+    fireEvent.click(button(/chấm nhanh/i));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: plate } });
+    fireEvent.click(button('Chấm tốt'));
+    fireEvent.click(button('Lưu'));
+    await settled();
+  }
+
+  async function correctToBad(key: string) {
+    fireEvent.click(button(/tra cứu/i));
+    fireEvent.click(screen.getByTestId(`entity-${key}`));
+    fireEvent.click(screen.getByTestId('encounter'));
+    fireEvent.click(button('Xấu'));
+    await settled();
+  }
+
+  it('locks the form, also after leaving it and coming back, and opens it again when the write fails', async () => {
+    const kho = await open();
+    kho.slowDown();
+    await rate('51F-777.78');
+    expect(button('Chấm xấu')).toBeDisabled();
+    fireEvent.click(button(/tra cứu/i));
+    fireEvent.click(button(/chấm nhanh/i));
+    expect(button('Chấm xấu')).toBeDisabled();
+    kho.gates[0].fail();
+    await screen.findByText(/chưa ghi được/i);
+    expect(button('Chấm xấu')).toBeEnabled();
+    expect(screen.getByLabelText(/biển số/i)).toHaveValue('51F-777.78');
+  });
+
+  it('writes a correction made meanwhile, and stays on the record until then', async () => {
+    const kho = await open();
+    await rate('60B-123.45');
+    await screen.findByTestId('entity-60B12345');
+    kho.slowDown();
+    await rate('51F-777.78');
+    await correctToBad('60B12345');
+    kho.gates[0].pass();
+    await waitFor(() => expect(kho.gates).toHaveLength(2));
+    await settled();
+    expect(screen.getByTestId('entity-title')).toHaveTextContent('60B12345');
+    kho.gates[1].pass();
+    await screen.findByTestId('entity-51F77778');
+    expect(kho.events().map((e) => e.type)).toEqual(['encounter', 'encounter', 'amend']);
+  });
+
+  it('keeps saying that one write failed when the next one goes through', async () => {
+    const kho = await open();
+    await rate('60B-123.45');
+    await screen.findByTestId('entity-60B12345');
+    kho.slowDown();
+    await rate('51F-777.78');
+    await correctToBad('60B12345');
+    kho.gates[0].fail();
+    await waitFor(() => expect(kho.gates).toHaveLength(2));
+    kho.gates[1].pass();
+    await waitFor(() => expect(kho.events()).toHaveLength(2));
+    await settled();
+    await settled();
+    expect(screen.getByText(/chưa ghi được/i)).toBeInTheDocument();
+  });
+
+  it('counts one ride once when it is rated by hand and in Chờ chấm', async () => {
+    const kho = await open([reminderFor({ kind: 'driver', key: '51F77778', label: '51F-777.78' }, NOW, ROOT_URI)]);
+    kho.slowDown();
+    await rate('51F-777.78');
+    fireEvent.click(button(/tra cứu/i));
+    fireEvent.click(button('Chấm xấu cho 51F-777.78'));
+    await settled();
+    kho.gates[0].pass();
+    await screen.findByTestId('entity-51F77778');
+    await settled();
+    await settled();
+    expect(kho.gates).toHaveLength(1);
+    expect(kho.events().map((e) => e.verdict)).toEqual(['good']);
+    expect(kho.reminders.pending).toEqual([]);
+  });
+});
+
+describe('AppShell, changing kho', () => {
+  const OTHER = 'content://kho-b';
+  const settled = () => act(() => new Promise((r) => setTimeout(r, 0)));
+  const button = (name: string | RegExp) => screen.getByRole('button', { name });
+
+  async function open({ readable }: { readable: boolean }) {
+    const { deps, files } = fakeKho();
+    const { listFolder, writeFile } = deps.saf;
+    const other = { readable };
+    const written: string[] = [];
+    deps.saf.listFolder = async (o) => {
+      if (o.uri === `${OTHER}/events`) throw new Error('gone');
+      if (o.uri !== OTHER) return listFolder(o);
+      return other.readable ? listFolder({ ...o, uri: ROOT_URI }) : { entries: [] };
+    };
+    deps.saf.writeFile = async (o) => {
+      written.push(o.dirUri);
+      return writeFile(o);
+    };
+    const prefs = fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.whatsNewSeen': __APP_VERSION__ });
+    render(<AppShell deps={deps} prefs={prefs} snapshots={memorySnapshots()} reminders={noReminders()} clock={() => NOW} />);
+    await screen.findByRole('searchbox');
+    return { prefs, written, files };
+  }
+
+  async function pickOther() {
+    fireEvent.click(button(/cài đặt/i));
+    vi.mocked(Saf.pickFolder).mockResolvedValueOnce({ uri: OTHER });
+    fireEvent.click(button('Chọn folder kho'));
+    await settled();
+    await settled();
+  }
+
+  async function rate(plate: string) {
+    fireEvent.click(button(/chấm nhanh/i));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: plate } });
+    fireEvent.click(button('Chấm tốt'));
+    fireEvent.click(button('Lưu'));
+    await settled();
+    await settled();
+  }
+
+  it('stays with the kho in use, and says so, when the new one cannot be read', async () => {
+    const { prefs, written } = await open({ readable: false });
+    fireEvent.click(button(/chấm nhanh/i));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '51F-777.77' } });
+    await pickOther();
+    expect(screen.getByRole('alert')).toHaveTextContent('Chưa đổi được kho');
+    expect(screen.getByRole('alert')).toHaveTextContent('Vẫn đang dùng kho Hieu');
+    expect(JSON.parse((await prefs.get('judexp.kho'))!)).toEqual({ rootUri: ROOT_URI, label: 'Hieu' });
+    fireEvent.click(button(/chấm nhanh/i));
+    expect(screen.getByLabelText(/biển số/i)).toHaveValue('51F-777.77');
+    await rate('51F-777.77');
+    expect(written).toEqual([`${ROOT_URI}/events`]);
+  });
+
+  it('moves to the new kho as a whole: empty form, no old record, new folder for writes', async () => {
+    const { prefs, written } = await open({ readable: true });
+    await rate('60B-123.45');
+    fireEvent.click(button(/chấm nhanh/i));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: '51F-777.77' } });
+    await pickOther();
+    expect(JSON.parse((await prefs.get('judexp.kho'))!).rootUri).toBe(OTHER);
+    fireEvent.click(button(/tra cứu/i));
+    expect(screen.queryByTestId('entity-60B12345')).toBeNull();
+    fireEvent.click(button(/chấm nhanh/i));
+    expect(screen.getByLabelText(/biển số/i)).toHaveValue('');
+    await rate('51F-777.78');
+    expect(written).toEqual([`${ROOT_URI}/events`, `${OTHER}/events`]);
+  });
+});
+
+describe('AppShell, an old notification answer that could not be written', () => {
+  it('gives way to the answer picked in the app', async () => {
+    const { deps, files } = fakeKho();
+    const write = deps.saf.writeFile;
+    const waiting = reminderFor({ kind: 'driver', key: '51F77778', label: '51F-777.78' }, NOW, ROOT_URI);
+    const r = fakeReminders({
+      pending: [waiting],
+      answers: [
+        {
+          answerId: 'tapped',
+          reminderId: waiting.id,
+          kind: waiting.kind,
+          key: waiting.key,
+          label: waiting.label,
+          lookedUpAt: waiting.lookedUpAt,
+          expiresAt: waiting.expiresAt,
+          answer: 'good',
+          answeredAt: NOW.toISOString(),
+          khoUri: ROOT_URI,
+        },
+      ],
+    });
+    deps.saf.writeFile = async (o) => {
+      if (JSON.parse(o.content).verdict === 'good') throw new Error('disk full');
+      return write(o);
+    };
+    render(
+      <AppShell
+        deps={deps}
+        prefs={fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.whatsNewSeen': __APP_VERSION__ })}
+        snapshots={memorySnapshots()}
+        reminders={r.reminders}
+        clock={() => NOW}
+      />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Chấm xấu cho 51F-777.78' }));
+    await screen.findByTestId('entity-51F77778');
+    expect(files.size).toBe(1);
+    expect(r.state.answers).toEqual([]);
   });
 });

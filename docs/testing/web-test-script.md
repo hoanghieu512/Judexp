@@ -53,14 +53,23 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 23. ?noremind=1. Gõ "Phở Ngon Q10", đợi 4 giây. Đúng: "Chưa ghé chỗ này", Phở Ngon Q.1 nằm trong mục "Tên gần giống". Xóa trống ô tìm. Đúng: "Chờ chấm" không có Phở Ngon.
 24. ?empty=1&noremind=1. Chấm nhanh quán "Nhà hàng Ngon" (Tốt), rồi quán "Quán Ngon" (Xấu). Đúng: hai dòng riêng, và app hỏi "Có phải cùng một quán không: Quán Ngon và Nhà hàng Ngon?". Bấm "Đúng, gộp lại". Đúng: còn một dòng "Nhà hàng Ngon", 2 lần gặp.
 25. Làm lại ca 24 nhưng bấm "Không phải", rồi mở hồ sơ từng quán. Đúng: vẫn hai quán, app không hỏi lại.
-26. Chấm nhanh, chọn "Địa điểm", gõ "Cà phê Okkio", bấm "Xấu". Đúng: "Lưu" chưa bấm được, app hỏi chấm tiếp vào địa điểm cũ hay là nơi khác. Chọn "Cà phê Okkio, 1 lần gặp", bấm "Lưu". Đúng: một dòng Cà phê Okkio, 2 lần gặp.
+26. Chấm nhanh, chọn "Địa điểm", gõ "Cà phê Okkio", bấm "Xấu". Đúng: "Lưu" chưa bấm được, app hỏi chấm tiếp vào địa điểm cũ hay là nơi khác. Chọn nút bắt đầu bằng "Cà phê Okkio, 1 lần gặp", bấm "Lưu". Đúng: một dòng Cà phê Okkio, 2 lần gặp.
 27. Chấm nhanh, chọn "Món", gõ "Phở bò", bấm "Tốt". Đúng: "Lưu" chưa bấm được vì chưa có quán. Gõ "Phở Hòa" vào ô "Quán có món này", chọn "Phở Hòa Pasteur", bấm "Lưu". Làm lại với quán "Phở 24", chấm "Xấu". Tra "phở bò". Đúng: hai dòng riêng, mỗi dòng ghi rõ ở quán nào.
 28. ?noremind=1. Tra 51G88812, mở hồ sơ, sửa lần gặp trên cùng thành "Tốt", về Tra cứu. Đúng: "Chờ chấm" không có Trần Minh Hải.
 29. ?noremind=1. Tra 60B-123.45, đợi 4 giây, rồi chấm nhanh đúng biển đó. Đúng: "Chờ chấm" không có 60B-123.45.
-
 30. ?empty=1&noremind=1. Chấm nhanh món "Phở bò" ở quán "Quán Ngon" (Tốt). Tra "Quán Ngon". Đúng: "Chưa chấm quán này.", món nằm dưới "Món ở quán này". Đợi 4 giây rồi xóa trống ô tìm. Đúng: "Chờ chấm" không có Phở bò. Chấm nhanh thêm quán "Quán Ngon" (Xấu), tra lại "Quán Ngon", đợi 4 giây, xóa trống ô tìm. Đúng: "Chờ chấm" có Quán Ngon, không có Phở bò.
 31. ?empty=1&noremind=1. Chấm nhanh quán "Quán Ngon" (Tốt), rồi món "Phở bò", gõ quán là "Ngon". Đúng: chưa lưu được, app hỏi món ở quán đã có hay quán khác. Chọn "Quán Ngon" rồi lưu. Đúng: dòng món ghi "ở Quán Ngon".
 32. ?noremind=1. Tra "Quận 1", đợi 4 giây, xóa trống ô tìm. Đúng: ✕ Quận 1 Bistro là kết quả chính, ✔ Quán 1 Bistro nằm trong "Tên gần giống"; nếu có nhắc mới thì chỉ được là Quận 1 Bistro.
+
+33. Trang chính, có sẵn nhắc 51F-990.01. Gõ 59MĐ1-999.88, đợi 4 giây, xóa trống ô tìm. Bấm thật nhanh hai lần vào "Xấu" ở nhắc 59MĐ1-999.88. Đúng: chỉ 59MĐ1-999.88 thành ✕, nhắc 51F-990.01 vẫn còn. Đợi 1 giây rồi bấm "Tốt" ở nhắc 51F-990.01. Đúng: nhắc đó được chấm bình thường.
+34. ?noremind=1. Chấm nhanh biển 51F-777.78, bấm "Tốt", bấm thật nhanh hai lần vào "Lưu". Đúng: đứng ở màn Tra cứu, không mở hồ sơ nào, 51F77778 có 1 lần gặp.
+35. ?empty=1&noremind=1. Chấm nhanh, để nguyên loại "Xe", gõ "Phở Cồ Huế", bấm "Tốt". Đúng: "Lưu" chưa bấm được, app nói chữ này không giống biển số. Bấm "Đây là quán", bấm "Lưu". Đúng: có quán "Phở Cồ Huế", không có xe nào.
+36. ?noremind=1. Chấm nhanh biển 51F-777.77, ghi chú "xe thơm", chưa lưu; bấm "Tra cứu" rồi bấm lại "Chấm nhanh". Đúng: biển và ghi chú còn nguyên. Bấm "Tốt", "Lưu", vào lại "Chấm nhanh". Đúng: form trống.
+37. ?noremind=1. Chấm nhanh biển 51F-777.77, gõ tag riêng "xe thơm", bấm "Thêm tag". Đúng: tag hiện ra trên form, bấm vào thì mất. Thêm lại, gõ tiếp "tài xế vui" nhưng không bấm "Thêm tag", bấm "Tốt", "Lưu". Đúng: 51F77777 có cả hai tag.
+38. ?noremind=1. Ở Tra cứu, cuộn xuống rồi mở "Phở Hòa Pasteur". Đúng: hồ sơ mở từ đầu trang, thấy đủ ba nút trên cùng, tiêu đề là "Phở Hòa Pasteur". Bấm "Quay lại". Đúng: về Tra cứu.
+39. ?empty=1&noremind=1. Chấm địa điểm "Công viên Hoa" (Tốt), chấm lại tên đó (Xấu), chọn "Địa điểm khác, trùng tên", "Lưu". Chấm tên đó lần thứ ba. Đúng: hai lựa chọn khác nhau, một ghi tốt, một ghi xấu.
+40. ?noremind=1. Tra 60B-123.45 rồi bấm ngay "Chấm nhanh". Đúng: ô biển số đã có 60B-123.45. Về Tra cứu, tra 51F-777.77, bấm "Chấm nhanh". Đúng: ô biển số đổi thành 51F-777.77.
+41. ?noremind=1. Chấm nhanh loại Xe, bấm thật nhanh hai tag nằm ngay trên dưới nhau, ví dụ "đúng đường" rồi "chạy ẩu". Đúng: cả hai tag đều được chọn.
 
 PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
@@ -69,12 +78,13 @@ Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu l�
 - Tải lại trang thì dữ liệu mất. Nhãn "Bản thử" ở đáy che một phần nhỏ. Thông báo không hiện trên web.
 - "Phở 24" và "Phở24" là hai quán khác nhau. Gõ không dấu "Quan 1 Bistro" được hiểu là "Quán 1 Bistro".
 - Tên khác dấu nhưng giống chữ (như "Phở Bò" và "Phở Bơ") dùng chung một hồ sơ.
+- Tên chỉ khác nhau dấu câu hoặc emoji ("Quán #1" và "Quán 1", "Phở 🐓" và "Phở 🐄") dùng chung một hồ sơ.
 - Biển "51F-123.45" và "51F1-2345" ra cùng một xe, vì biển được so sau khi bỏ dấu chấm và gạch.
 - API key hiện trong Cài đặt là giá trị giả.
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 32 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Bảng 41 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
 Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì

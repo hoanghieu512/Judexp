@@ -1,13 +1,16 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { newEncounter, type EntityKind, type Geo, type JudexpEvent, type Verdict } from '../domain/events';
 import { displayName } from '../domain/displayName';
-import { dishKey, foldName, normalizePlate, restaurantKey } from '../domain/keys';
+import { couldBePlate, dishKey, foldName, looksLikePlate, normalizePlate, restaurantKey } from '../domain/keys';
 import { restaurantsIn, sameNameRestaurants } from '../domain/restaurants';
-import { emptyState, type Entity, type State } from '../domain/reduce';
+import { emptyState, instant, type Entity, type State } from '../domain/reduce';
 import { searchEntities } from '../search/fuzzy';
-import { meetingCount } from '../domain/color';
+import { entityColor, meetingCount } from '../domain/color';
 import { tagsFor } from '../domain/tags';
+import { COLOR_LABELS } from './EntityRow';
 import KindIcon from './KindIcon';
+import { newDraft, type RateDraft } from './rateDraft';
+import { relativeTime } from './relativeTime';
 import './ui.css';
 
 export const VERDICTS: { value: Verdict; label: string; mark: string }[] = [
@@ -39,7 +42,7 @@ const MAX_RESTAURANTS_OFFERED = 5;
  * either split one place in two or fold two into one.
  */
 function keyFor(kind: EntityKind, raw: string, placeKey: string, keyOfRestaurant: string): string {
-  if (kind === 'driver') return normalizePlate(raw);
+  if (kind === 'driver') return looksLikePlate(raw) ? normalizePlate(raw) : '';
   if (kind === 'restaurant') return restaurantKey(raw);
   if (kind === 'dish') return dishKey(keyOfRestaurant, raw);
   return raw.trim() === '' ? '' : placeKey;
@@ -51,6 +54,16 @@ function placesNamed(state: State, raw: string): Entity[] {
   return [...state.entities.values()].filter(
     (e) => e.kind === 'place' && !e.mergedInto && e.labels.some((label) => foldName(label) === name),
   );
+}
+
+function describePlace(place: Entity, now: Date): string {
+  const latest = [...place.encounters].sort((a, b) => instant(b.happenedAt) - instant(a.happenedAt))[0];
+  return [
+    displayName(place),
+    `${meetingCount(place)} lần gặp`,
+    COLOR_LABELS[entityColor(place)],
+    ...(latest ? [relativeTime(latest.happenedAt, now), ...latest.tags] : []),
+  ].join(', ');
 }
 
 /**
@@ -65,6 +78,10 @@ export default function QuickRateSheet({
   onSave,
   getPosition,
   state = NO_STATE,
+  now,
+  draft: savedDraft,
+  onDraft,
+  saving = false,
 }: {
   /** Fix the kind to hide the picker; leave it out to let huynh choose. */
   kind?: EntityKind;
@@ -73,23 +90,23 @@ export default function QuickRateSheet({
   onSave: (event: JudexpEvent) => void;
   getPosition?: () => Promise<Geo>;
   state?: State;
+  now?: Date;
+  draft?: RateDraft;
+  onDraft?: (draft: RateDraft) => void;
+  saving?: boolean;
 }) {
-  const [chosenKind, setChosenKind] = useState<EntityKind>(fixedKind ?? 'driver');
-  const kind = fixedKind ?? chosenKind;
-  const newPlaceKey = useRef(`place-${crypto.randomUUID().replace(/-/g, '')}`);
-  const [pickedPlace, setPickedPlace] = useState('');
-  const [restaurant, setRestaurant] = useState('');
-  const [pickedRestaurant, setPickedRestaurant] = useState('');
-  const [raw, setRaw] = useState('');
-  const [verdict, setVerdict] = useState<Verdict | null>(null);
-  const [tags, setTags] = useState<string[]>([]);
-  const [ownTag, setOwnTag] = useState('');
-  const [note, setNote] = useState('');
+  const [draft, setDraft] = useState<RateDraft>(() => savedDraft ?? newDraft(fixedKind));
+  const change = (changes: Partial<RateDraft>) => setDraft((current) => ({ ...current, ...changes }));
+  useEffect(() => onDraft?.(draft), [draft, onDraft]);
+  const { newPlaceKey, restaurant, pickedRestaurant, raw, verdict, tags, ownTag, note } = draft;
+  const kind = fixedKind ?? draft.kind;
   const [geo, setGeo] = useState<Geo | null>(null);
 
-  const vocabulary = tagsFor(kind);
+  const vocabulary = [...tagsFor(kind).good, ...tagsFor(kind).bad];
   const samePlaces = kind === 'place' ? placesNamed(state, raw) : [];
-  const placeKey = samePlaces.length > 0 ? pickedPlace : newPlaceKey.current;
+  const isOffered = draft.pickedPlace === newPlaceKey || samePlaces.some((place) => place.key === draft.pickedPlace);
+  const pickedPlace = isOffered ? draft.pickedPlace : '';
+  const placeKey = samePlaces.length > 0 ? pickedPlace : newPlaceKey;
   const restaurants = useMemo(() => restaurantsIn(state), [state]);
   const typedRestaurantKey = restaurantKey(restaurant);
   const sameRestaurants = kind === 'dish' ? sameNameRestaurants(restaurants, restaurant) : [];
@@ -101,16 +118,28 @@ export default function QuickRateSheet({
       : [];
   const offered = sameRestaurants.length > 0 ? sameRestaurants : likeRestaurants;
   const canSave = verdict !== null && key !== '';
+  const notAPlate = kind === 'driver' && !couldBePlate(raw);
+  const missing = [
+    ...(key === '' ? [missingName()] : []),
+    ...(verdict === null ? ['Tốt, Ổn hay Xấu'] : []),
+  ].join(', ');
 
-  function toggle(tag: string) {
-    setTags((current) => (current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag]));
+  function missingName(): string {
+    if (kind === 'dish' && foldName(raw) !== '') return 'quán có món này';
+    if (samePlaces.length > 0) return 'địa điểm cũ hay nơi khác';
+    return FIELD_LABEL[kind].toLowerCase();
   }
 
-  function addOwnTag() {
+  function toggle(tag: string) {
+    setDraft((current) => ({
+      ...current,
+      tags: current.tags.includes(tag) ? current.tags.filter((t) => t !== tag) : [...current.tags, tag],
+    }));
+  }
+
+  function withOwnTag(): string[] {
     const tag = ownTag.trim();
-    if (tag === '') return;
-    if (!tags.includes(tag)) setTags([...tags, tag]);
-    setOwnTag('');
+    return tag === '' || tags.includes(tag) ? tags : [...tags, tag];
   }
 
   function save() {
@@ -126,7 +155,7 @@ export default function QuickRateSheet({
           ...(kind === 'dish' && { restaurantLabel: restaurant.trim() }),
         },
         verdict,
-        tags,
+        tags: withOwnTag(),
         note: note.trim() === '' ? undefined : note.trim(),
         context: geo ? { geo } : undefined,
         source: { kind: 'manual' },
@@ -135,7 +164,7 @@ export default function QuickRateSheet({
   }
 
   return (
-    <div className="jx-screen">
+    <fieldset className="jx-screen jx-form" disabled={saving}>
       {!fixedKind && (
         <div className="jx-tags">
           {KINDS.map((k) => (
@@ -146,9 +175,7 @@ export default function QuickRateSheet({
               data-selected={kind === k.value}
               aria-pressed={kind === k.value}
               onClick={() => {
-                setChosenKind(k.value);
-                setTags([]);
-                setPickedPlace('');
+                change({ kind: k.value, tags: [], pickedPlace: '' });
               }}
             >
               <KindIcon kind={k.value} size={28} />
@@ -166,10 +193,20 @@ export default function QuickRateSheet({
         className={kind === 'driver' ? 'jx-search jx-plate' : 'jx-search'}
         value={raw}
         onChange={(e) => {
-          setRaw(e.target.value);
-          setPickedPlace('');
+          change({ raw: e.target.value, pickedPlace: '' });
         }}
       />
+
+      {notAPlate && (
+        <div>
+          <p className="jx-sub">Chữ này không giống biển số. Chọn đúng loại ở trên rồi lưu.</p>
+          {!fixedKind && (
+            <button type="button" className="jx-tag" onClick={() => change({ kind: 'restaurant', tags: [] })}>
+              Đây là quán
+            </button>
+          )}
+        </div>
+      )}
 
       {samePlaces.length > 0 && (
         <div>
@@ -182,17 +219,17 @@ export default function QuickRateSheet({
                 className="jx-tag"
                 data-selected={pickedPlace === place.key}
                 aria-pressed={pickedPlace === place.key}
-                onClick={() => setPickedPlace(place.key)}
+                onClick={() => change({ pickedPlace: place.key })}
               >
-                {displayName(place)}, {meetingCount(place)} lần gặp
+                {describePlace(place, now ?? new Date())}
               </button>
             ))}
             <button
               type="button"
               className="jx-tag"
-              data-selected={pickedPlace === newPlaceKey.current}
-              aria-pressed={pickedPlace === newPlaceKey.current}
-              onClick={() => setPickedPlace(newPlaceKey.current)}
+              data-selected={pickedPlace === newPlaceKey}
+              aria-pressed={pickedPlace === newPlaceKey}
+              onClick={() => change({ pickedPlace: newPlaceKey })}
             >
               Địa điểm khác, trùng tên
             </button>
@@ -210,8 +247,7 @@ export default function QuickRateSheet({
             className="jx-search"
             value={restaurant}
             onChange={(e) => {
-              setRestaurant(e.target.value);
-              setPickedRestaurant('');
+              change({ restaurant: e.target.value, pickedRestaurant: '' });
             }}
           />
           {sameRestaurants.length > 0 && (
@@ -225,8 +261,7 @@ export default function QuickRateSheet({
                   type="button"
                   className="jx-tag"
                   onClick={() => {
-                    setRestaurant(displayName(known));
-                    setPickedRestaurant(known.key);
+                    change({ restaurant: displayName(known), pickedRestaurant: known.key });
                   }}
                 >
                   {displayName(known)}
@@ -238,7 +273,7 @@ export default function QuickRateSheet({
                   className="jx-tag"
                   data-selected={pickedRestaurant === typedRestaurantKey}
                   aria-pressed={pickedRestaurant === typedRestaurantKey}
-                  onClick={() => setPickedRestaurant(typedRestaurantKey)}
+                  onClick={() => change({ pickedRestaurant: typedRestaurantKey })}
                 >
                   Quán khác, gần trùng tên
                 </button>
@@ -271,7 +306,7 @@ export default function QuickRateSheet({
             data-selected={verdict === v.value}
             aria-label={`Chấm ${v.label.toLowerCase()}`}
             aria-pressed={verdict === v.value}
-            onClick={() => setVerdict(v.value)}
+            onClick={() => change({ verdict: v.value })}
           >
             <span aria-hidden="true">{v.mark}</span>
             {v.label}
@@ -280,7 +315,7 @@ export default function QuickRateSheet({
       </div>
 
       <div className="jx-tags">
-        {[...vocabulary.good, ...vocabulary.bad].map((tag) => (
+        {[...vocabulary, ...tags.filter((tag) => !vocabulary.includes(tag))].map((tag) => (
           <button
             key={tag}
             type="button"
@@ -298,8 +333,8 @@ export default function QuickRateSheet({
         Tag riêng
       </label>
       <div className="jx-row">
-        <input id="jx-own-tag" className="jx-search" value={ownTag} onChange={(e) => setOwnTag(e.target.value)} />
-        <button type="button" className="jx-tag" onClick={addOwnTag}>
+        <input id="jx-own-tag" className="jx-search" value={ownTag} onChange={(e) => change({ ownTag: e.target.value })} />
+        <button type="button" className="jx-tag jx-add-tag" onClick={() => change({ tags: withOwnTag(), ownTag: '' })}>
           Thêm tag
         </button>
       </div>
@@ -307,11 +342,17 @@ export default function QuickRateSheet({
       <label className="jx-sub" htmlFor="jx-note">
         Ghi chú
       </label>
-      <input id="jx-note" className="jx-search" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input id="jx-note" className="jx-search" value={note} onChange={(e) => change({ note: e.target.value })} />
 
-      <button type="button" className="jx-row" disabled={!canSave} onClick={save}>
+      {saving && <p className="jx-sub">Đang lưu...</p>}
+      {!saving && missing !== '' && (
+        <p className="jx-sub" data-testid="missing">
+          Còn thiếu: {missing}.
+        </p>
+      )}
+      <button type="button" className="jx-row jx-save" disabled={!canSave} onClick={save}>
         Lưu
       </button>
-    </div>
+    </fieldset>
   );
 }
