@@ -45,6 +45,8 @@ import './ui/theme/fonts.css';
 import './ui/theme/tokens.css';
 import './ui/ui.css';
 
+const PICKER_CLOSED = 'cancelled';
+
 /** Set once the app has asked for notifications, so it never nags on every launch. */
 const NOTIFICATIONS_ASKED_KEY = 'judexp.notificationsAsked';
 
@@ -374,6 +376,7 @@ export default function AppShell({
       await askNotificationsOnce();
       setProblem(null);
     } catch (err) {
+      if (!layout && err instanceof Error && err.message === PICKER_CLOSED) return;
       setProblem(dirs && kho && !layout ? khoNotChanged(err, kho.label) : khoProblem(err, ''));
     }
   }

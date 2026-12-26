@@ -1117,6 +1117,16 @@ describe('AppShell, changing kho', () => {
     expect(written).toEqual([`${ROOT_URI}/events`]);
   });
 
+  it('says nothing when the folder picker is closed without a choice', async () => {
+    const { prefs } = await open({ readable: true });
+    fireEvent.click(button(/cài đặt/i));
+    vi.mocked(Saf.pickFolder).mockRejectedValueOnce(new Error('cancelled'));
+    fireEvent.click(button('Chọn folder kho'));
+    await settled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(JSON.parse((await prefs.get('judexp.kho'))!).rootUri).toBe(ROOT_URI);
+  });
+
   it('moves to the new kho as a whole: empty form, no old record, new folder for writes', async () => {
     const { prefs, written } = await open({ readable: true });
     await rate('60B-123.45');
