@@ -7,6 +7,8 @@ File này cho **huynh và đệ** đọc: nguyên nhân, file nào, số đo, đ
 Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyên nhân, rồi file trong ngoặc khi có ích. Ghi máy đã kiểm (dGen1, UBS1) và phần chưa kiểm. Việc trên `main` chưa gắn tag nằm ở `[Unreleased]`; lúc gắn tag thì đổi thành số bản và ngày.
 
 ## [Unreleased]
+### Added
+- **Trang web thử cho bot test phụ**: `npm run build:web` đóng gói harness (`docs/design/watercolor/tools/harness`) thành web tĩnh ở `dist-web/`: đúng `AppShell` của app, kho giả trong bộ nhớ, dữ liệu mẫu cho luật khóa mới, nhãn "Bản thử" kèm phiên bản git. Kịch bản 22 ca ở `docs/testing/web-test-script.md`. Trước đó harness chỉ chạy được ở chế độ dev: khi đóng gói, `await import` tách `plugins/saf` thành file riêng chạy trước kho giả, nên app báo "Saf plugin is not implemented on web"; nay import tĩnh. Đã chạy cả 22 ca trong trình duyệt của app Claude. Không thay e2e trên máy thật. Chưa đưa lên mạng.
 ### Fixed
 - **Biển có chữ Đ bị gộp vào xe khác** (m9): `normalizePlate` bỏ mất chữ Đ, nên `59MĐ1-234.56` ra đúng khóa `59M123456` của `59M1-234.56`, và tra xe này hiện lịch sử xe kia như khớp hoàn toàn. App cũng không coi biển có Đ là biển số, nên xe chưa gặp không có nhắc chấm. Nay Đ thành D (`59MD123456`), gõ `MĐ` hay `MD` đều ra (`src/domain/keys.ts`). Đánh đổi: nếu có cả seri MD lẫn MĐ thì hai xe cùng số sẽ trùng khóa; chưa đọc phụ lục thông tư để loại trừ.
 - **"Q.1", "Q 1" và "Q1" ra hai khóa quán** (m8): nay một chữ cái đứng riêng nối liền với số ngay sau nó. "Phở 24" và "Phở24" vẫn là hai khóa, cố ý, để khóa còn đọc được.

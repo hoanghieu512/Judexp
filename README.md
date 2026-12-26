@@ -104,6 +104,7 @@ npm install
 ```bash
 npm test                                # Vitest (domain, search, index, UI)
 npm run build                           # tsc -b && vite build
+npm run build:web                       # trang web thử, kho giả, ra dist-web/ (docs/testing/web-test-script.md)
 cd android && ./gradlew testDebugUnitTest   # JUnit cho receiver và hàng chờ nhắc
 ```
 

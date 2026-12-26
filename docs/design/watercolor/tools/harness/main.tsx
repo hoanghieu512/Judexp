@@ -3,6 +3,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { IonApp, setupIonicReact } from '@ionic/react';
 import AppShell from '@app/AppShell';
+import { Saf } from '@app/plugins/saf';
 import { eventFileName, type JudexpEvent, type EntityKind, type Verdict } from '@app/domain/events';
 import { dishKey, normalizePlate, restaurantKey } from '@app/domain/keys';
 import { reminderFor } from '@app/domain/reminders';
@@ -19,6 +20,7 @@ import './directions.css';
 setupIonicReact();
 const params = new URLSearchParams(location.search);
 if (params.get('dir')) document.documentElement.dataset.dir = params.get('dir')!;
+if (params.get('scheme') === 'dark') document.documentElement.dataset.scheme = 'dark';
 if (params.get('theme') === 'light') document.documentElement.dataset.theme = 'light';
 
 const NOW = Date.now();
@@ -70,6 +72,22 @@ if (params.get('empty') !== '1') {
     ev('place', 'place-7f3a1c9e2b4d4e6fa1b2c3d4e5f60718', 'Cà phê Okkio', 6 * D, 'good', ['yên tĩnh', 'wifi tốt']),
   );
 }
+const webTest = import.meta.env.PROD || params.get('webtest') === '1';
+if (webTest && params.get('empty') !== '1') {
+  events.push(
+    drv('59M1-222.33', 'Võ Thanh Long', 50 * D, 'bad', ['chạy ẩu']),
+    drv('59MĐ1-222.33', 'Đỗ Thị Mai', 45 * D, 'good', ['chạy êm']),
+    res('Phở Ngon Q.1', 60 * D, 'good', ['ngon']),
+    res('Phở Ngon Q1', 55 * D, 'ok', ['đắt']),
+    res('Quán Mập', 48 * D, 'good', ['ngon']),
+    res('Quân Mập', 47 * D, 'bad', ['mặn']),
+    res('Quán 1 Bistro', 46 * D, 'good', ['nhanh']),
+    res('Quận 1 Bistro', 44 * D, 'bad', ['đắt']),
+    res('Quán Ðức Lợi', 43 * D, 'good', ['ngon']),
+    res('Quán Đức Lợi', 42 * D, 'ok', ['nhanh']),
+    res('Circle K 123 Lê Lợi', 41 * D, 'ok', ['nhanh']),
+  );
+}
 for (const e of events) seedFile('events', eventFileName(e), JSON.stringify(e));
 seedRootFile('_worker.log', '2026-10-22 23:10:04 worker idle, inbox empty\n2026-10-23 06:00:01 worker idle, inbox empty\n');
 
@@ -112,7 +130,7 @@ const reminders = {
   },
 };
 
-const deps = { saf: (await import('@app/plugins/saf')).Saf, log: (m: string) => console.warn('[judexp]', m) };
+const deps = { saf: Saf, log: (m: string) => console.warn('[judexp]', m) };
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
