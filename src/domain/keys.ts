@@ -9,12 +9,20 @@
 /** Generic shop words that carry no identity, stripped only at the start. */
 const GENERIC_PREFIXES = ['nha hang', 'cua hang', 'quan', 'tiem'];
 
+const STROKED_D_OR_ETH = /[đĐðÐ]/g;
+const PLATE_TEXT = /^[0-9a-zA-ZđĐðÐ\s.\-]+$/;
+const WRITTEN_GENERIC_PREFIX =
+  /^[^\p{L}\p{N}]*(?:(?:nhà|nha|cửa|cua)[^\p{L}\p{N}]+(?:hàng|hang)|quán|quan|tiệm|tiem)(?![\p{L}\p{M}\p{N}])/iu;
+const LONE_LETTER_THEN_NUMBER = /(^| )(\p{L}) (?=\p{N})/gu;
+const LONE_LETTER_JOINED_TO_NUMBER = /(^| )(\p{L})(?=\p{N})/gu;
+const VIETNAMESE_MARKS = /[\u0300-\u036fđĐðÐ]/;
+
 /**
  * Plate key: keep letters and digits only, upper case.
  * `59H1-234.56`, `59-H1 23456` and ` 59h1 234 56 ` all collapse to `59H123456`.
  */
 export function normalizePlate(raw: string): string {
-  return raw.replace(/[^0-9a-zA-Z]/g, '').toUpperCase();
+  return raw.replace(STROKED_D_OR_ETH, 'D').replace(/[^0-9a-zA-Z]/g, '').toUpperCase();
 }
 
 /**
@@ -24,7 +32,7 @@ export function normalizePlate(raw: string): string {
  * Only wording depends on this; search treats every query both ways.
  */
 export function looksLikePlate(raw: string): boolean {
-  if (!/^[0-9a-zA-Z\s.\-]+$/.test(raw.trim())) return false;
+  if (!PLATE_TEXT.test(raw.trim())) return false;
   const compact = normalizePlate(raw);
   const digits = compact.replace(/[^0-9]/g, '').length;
   const letters = compact.length - digits;
@@ -38,7 +46,7 @@ export function looksLikePlate(raw: string): boolean {
  * name a driver nobody has met yet.
  */
 export function looksLikeFullPlate(raw: string): boolean {
-  if (!/^[0-9a-zA-Z\s.\-]+$/.test(raw.trim())) return false;
+  if (!PLATE_TEXT.test(raw.trim())) return false;
   return /^\d{2}[A-Z]{1,2}\d{4,6}$/.test(normalizePlate(raw));
 }
 
@@ -55,17 +63,25 @@ export function foldName(raw: string): string {
   return raw
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .replace(/đ/g, 'd')
-    .replace(/Đ/g, 'D')
+    .replace(STROKED_D_OR_ETH, 'd')
     .toLowerCase()
     .replace(/['’‘]/g, '')
     .replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
+    .trim()
+    .replace(LONE_LETTER_THEN_NUMBER, '$1$2');
+}
+
+export function separateLetterFromNumber(folded: string): string {
+  return folded.replace(LONE_LETTER_JOINED_TO_NUMBER, '$1$2 ');
+}
+
+export function hasVietnameseMarks(raw: string): boolean {
+  return VIETNAMESE_MARKS.test(raw.normalize('NFD'));
 }
 
 /** Strip one leading generic prefix ("quan", "nha hang"...) from a folded name. */
-export function stripGenericPrefix(folded: string): string {
+function stripGenericPrefix(folded: string): string {
   for (const prefix of GENERIC_PREFIXES) {
     if (folded.startsWith(prefix + ' ')) return folded.slice(prefix.length + 1);
   }
@@ -74,11 +90,12 @@ export function stripGenericPrefix(folded: string): string {
 
 /**
  * Name key: the folded name without its leading generic prefix. Keys live in
- * the kho for good, so any change here splits entities already written;
- * search folds its own way on top of `foldName` instead.
+ * the kho for good, so any change here or in `foldName` splits entities
+ * already written.
  */
 export function normalizeName(raw: string): string {
-  return stripGenericPrefix(foldName(raw));
+  const folded = foldName(raw);
+  return WRITTEN_GENERIC_PREFIX.test(raw.normalize('NFC')) ? stripGenericPrefix(folded) : folded;
 }
 
 /**

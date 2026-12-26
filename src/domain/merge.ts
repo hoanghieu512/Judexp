@@ -8,7 +8,7 @@
 
 import type { Geo } from './events';
 import type { Entity, State } from './reduce';
-import { normalizeName } from './keys';
+import { normalizeName, separateLetterFromNumber } from './keys';
 
 /** Above this, a position is too vague to argue about 150m. */
 const MAX_USEFUL_ACCURACY_M = 100;
@@ -75,6 +75,10 @@ function usablePosition(entity: Entity): Geo | null {
   return null;
 }
 
+function comparableName(entity: Entity): string {
+  return separateLetterFromNumber(normalizeName(entity.labels[entity.labels.length - 1] ?? entity.key));
+}
+
 export function mergeCandidates(state: State, entity: Entity): MergeCandidate[] {
   if (entity.mergedInto) return [];
   // Only places get suggestions. A plate is an identity, not a name: two
@@ -82,7 +86,7 @@ export function mergeCandidates(state: State, entity: Entity): MergeCandidate[] 
   // for restaurants, whose names genuinely drift and duplicate.
   if (entity.kind !== 'restaurant') return [];
 
-  const myName = normalizeName(entity.labels[entity.labels.length - 1] ?? entity.key);
+  const myName = comparableName(entity);
   const myPosition = usablePosition(entity);
   const found: MergeCandidate[] = [];
 
@@ -91,7 +95,7 @@ export function mergeCandidates(state: State, entity: Entity): MergeCandidate[] 
     if (other.kind !== entity.kind) continue;
     if (other.mergedInto) continue;
 
-    const otherName = normalizeName(other.labels[other.labels.length - 1] ?? other.key);
+    const otherName = comparableName(other);
     if (nameSimilarity(myName, otherName) < SIMILAR_NAME) continue;
 
     const otherPosition = usablePosition(other);

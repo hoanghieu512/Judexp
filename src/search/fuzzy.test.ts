@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { searchEntities, searchHits } from './fuzzy';
-import { restaurantKey } from '../domain/keys';
+import { lookupTarget } from './lookupTarget';
+import { normalizePlate, restaurantKey } from '../domain/keys';
 import { applyEvents, emptyState, type State } from '../domain/reduce';
 import type { EntityKind, JudexpEvent } from '../domain/events';
 
@@ -50,6 +51,18 @@ describe('searchEntities, plates', () => {
   it('tolerates OCR lookalikes in either direction', () => {
     expect(keys(st, '59HI234S6')).toContain('59H123456');
     expect(keys(st, '59H1Z3456')).toContain('59H123456');
+  });
+
+  it('does not take an MĐ plate for the M plate with the same numbers', () => {
+    const met59M = stateWith(met('driver', normalizePlate('59M1-234.56'), '59M1-234.56'));
+    expect(searchHits(met59M, '59MĐ1-234.56').map((h) => h.match)).not.toContain('exact');
+  });
+
+  it('finds an MĐ plate typed with Đ or with D', () => {
+    const metMD = stateWith(met('driver', normalizePlate('59MĐ1-234.56'), '59MĐ1-234.56'));
+    for (const query of ['59MĐ1-234.56', '59md123456']) {
+      expect(searchHits(metMD, query).map((h) => h.match)).toEqual(['exact']);
+    }
   });
 
   it('finds a piece from the middle of a plate from three characters', () => {
@@ -193,14 +206,92 @@ describe('searchEntities, while typing', () => {
   });
 });
 
+describe('searchEntities, a letter and its number', () => {
+  it('matches "Q.1", "Q 1" and "Q1" in full, whichever way the place was written', () => {
+    for (const label of ['Phở Ngon Q.1', 'Phở Ngon Q1']) {
+      const st = stateWith(met('restaurant', restaurantKey(label), label));
+      for (const query of ['Phở Ngon Q.1', 'pho ngon q 1', 'pho ngon q1']) {
+        expect(searchHits(st, query).map((h) => h.match)).toEqual(['exact']);
+      }
+      expect(keys(st, 'q.1')).toEqual(['pho ngon q1']);
+    }
+  });
+});
+
+describe('searchEntities, a number after a single letter', () => {
+  it('finds the place by the number alone, however the letter was joined to it', () => {
+    for (const [label, query] of [
+      ['Phở Q.10', '10'],
+      ['Phở Q10', '10'],
+      ['Circle K 123 Lê Lợi', '123'],
+      ['Circle K 123 Lê Lợi', '12'],
+      ['Circle K 24/7', '24'],
+    ]) {
+      const st = stateWith(met('restaurant', restaurantKey(label), label));
+      expect(keys(st, query), `${query} in ${label}`).toEqual([restaurantKey(label)]);
+    }
+  });
+});
+
+describe('searchEntities, "Quận" and "Quán"', () => {
+  const quan = met('restaurant', restaurantKey('Quán 1 Bistro'), 'Quán 1 Bistro');
+  const district = met('restaurant', restaurantKey('Quận 1 Bistro'), 'Quận 1 Bistro');
+  const exact = (st: State, q: string) =>
+    searchHits(st, q)
+      .filter((h) => h.match === 'exact')
+      .map((h) => h.entity.key);
+
+  it('takes only the one written with the same marks as the whole name', () => {
+    const st = stateWith(quan, district);
+    expect(exact(st, 'Quận 1 Bistro')).toEqual(['quan 1 bistro']);
+    expect(exact(st, 'Quán 1 Bistro')).toEqual(['1 bistro']);
+    expect(lookupTarget('Quận 1 Bistro', searchHits(st, 'Quận 1 Bistro'))?.key).toBe('quan 1 bistro');
+    expect(lookupTarget('Quán 1 Bistro', searchHits(st, 'Quán 1 Bistro'))?.key).toBe('1 bistro');
+  });
+
+  it('still shows the other one, as a loose match', () => {
+    expect(searchHits(stateWith(quan), 'Quận 1 Bistro').map((h) => h.match)).toEqual(['loose']);
+    expect(searchHits(stateWith(district), 'Quán 1 Bistro').map((h) => h.match)).toEqual(['loose']);
+  });
+
+  it('takes either one in full when typed without marks', () => {
+    expect(exact(stateWith(quan), 'quan 1 bistro')).toEqual(['1 bistro']);
+    expect(exact(stateWith(district), 'quan 1 bistro')).toEqual(['quan 1 bistro']);
+  });
+});
+
+describe('searchEntities, a name that only looks like it has a generic prefix', () => {
+  const st = stateWith(
+    met('restaurant', restaurantKey('Quán Mập'), 'Quán Mập'),
+    met('restaurant', restaurantKey('Quân Mập'), 'Quân Mập'),
+  );
+  const target = (q: string) => lookupTarget(q, searchHits(st, q))?.key;
+
+  it('tells the two places apart when typed with marks', () => {
+    expect(target('Quán Mập')).toBe('map');
+    expect(target('Quân Mập')).toBe('quan map');
+  });
+
+  it('does not take the bare word for the whole name of the place that keeps its first word', () => {
+    expect(searchHits(st, 'map')).toMatchObject([
+      { entity: { key: 'map' }, match: 'exact' },
+      { entity: { key: 'quan map' }, match: 'loose' },
+    ]);
+  });
+});
+
 describe('searchEntities, OCR text', () => {
   it('finds a sign read with an eth (Ð) by its name typed with d or Đ', () => {
-    // The key keeps the eth: keys are frozen in the kho, only search folds it.
     const key = restaurantKey('Ðức Phở');
     const st = stateWith(met('restaurant', key, 'Ðức Phở'));
     expect(keys(st, 'duc')).toEqual([key]);
     expect(keys(st, 'Đức')).toEqual([key]);
     expect(keys(st, 'duc pho')).toEqual([key]);
+  });
+
+  it('still finds a place whose key was written with the eth', () => {
+    const st = stateWith(met('restaurant', 'ðuc pho', 'Ðức Phở'));
+    expect(keys(st, 'Đức Phở')).toEqual(['ðuc pho']);
   });
 });
 

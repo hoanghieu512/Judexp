@@ -30,6 +30,10 @@ describe('lookupTarget', () => {
     expect(lookupTarget(' 51a-999.99 ', [])).toEqual({ kind: 'driver', key: '51A99999', label: '51a-999.99' });
   });
 
+  it('points at a new driver for a full plate with Đ in its series', () => {
+    expect(lookupTarget('59MĐ1-234.56', [])).toEqual({ kind: 'driver', key: '59MD123456', label: '59MĐ1-234.56' });
+  });
+
   it('points at a new driver when a full plate only comes close to a known one', () => {
     // One character off is another vehicle: rating the known one would rate the wrong ride.
     expect(lookupTarget('59H123458', found(entity('59H123456', ['Anh A'])))).toEqual({

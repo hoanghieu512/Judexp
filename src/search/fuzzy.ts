@@ -6,12 +6,18 @@
  * to a plate: a dropped separator, one wrong character, an `I` that was
  * really a `1`. Names have to forgive missing diacritics the same way.
  *
- * Search folds text its own way, on top of `foldName`. Keys never go through
+ * Search folds text with `foldName`, the same as keys. Keys never go through
  * this file: they live in the kho for good, so search may change freely while
- * a change to `normalizeName` would split entities already written.
+ * a change to `foldName` or `normalizeName` would split entities already written.
  */
 
-import { foldName, normalizePlate, stripGenericPrefix } from '../domain/keys';
+import {
+  foldName,
+  hasVietnameseMarks,
+  normalizeName,
+  normalizePlate,
+  separateLetterFromNumber,
+} from '../domain/keys';
 import { instant, type Entity, type State } from '../domain/reduce';
 
 /** Characters that get confused for each other, folded to one canonical form. */
@@ -52,15 +58,6 @@ const TRIGRAM_MAX = 40;
 
 function fold(plate: string): string {
   return [...plate].map((c) => LOOKALIKES[c] ?? c).join('');
-}
-
-/**
- * Text as search compares it. OCR writes `Ð` (U+00D0, eth) for `Đ`; it lower
- * cases to `ð`, which `foldName` keeps, so a sign read as "Ðức Phở" would
- * never be found by "duc pho". Folded here and not in the key, see above.
- */
-function foldForSearch(raw: string): string {
-  return foldName(raw).replace(/ð/g, 'd');
 }
 
 /** Levenshtein, capped: we only ever ask "is this within one edit?". */
@@ -143,6 +140,7 @@ function wordScore(query: string, value: string): number {
 interface NameForms {
   full: string;
   bare: string;
+  separated: string;
   /** Built on first need: most names never get that far down. */
   trigrams?: Set<string>;
 }
@@ -154,9 +152,9 @@ interface Prepared {
   names: NameForms[];
 }
 
-function nameForms(raw: string): NameForms {
-  const full = foldForSearch(raw);
-  return { full, bare: stripGenericPrefix(full) };
+function nameForms(raw: string, bare: string): NameForms {
+  const full = foldName(raw);
+  return { full, bare, separated: separateLetterFromNumber(full) };
 }
 
 /**
@@ -174,10 +172,12 @@ const preparedByState = new WeakMap<State, Prepared[]>();
  * trigrams made a never-met 51H12345 look like 59H123456. A place's key is
  * generated, so pieces of it would match at random.
  */
-function namesOf(entity: Entity): string[] {
-  if (entity.kind === 'driver') return entity.labels.filter((label) => normalizePlate(label) !== entity.key);
-  if (entity.kind === 'place') return entity.labels;
-  return [entity.key, ...entity.labels];
+function namesOf(entity: Entity): NameForms[] {
+  const labels =
+    entity.kind === 'driver' ? entity.labels.filter((label) => normalizePlate(label) !== entity.key) : entity.labels;
+  const names = labels.map((label) => nameForms(label, normalizeName(label)));
+  if (entity.kind === 'driver' || entity.kind === 'place') return names;
+  return [nameForms(entity.key, foldName(entity.key)), ...names];
 }
 
 function prepared(state: State): Prepared[] {
@@ -186,7 +186,7 @@ function prepared(state: State): Prepared[] {
     list = [...state.entities.values()].map((entity) => ({
       entity,
       plate: entity.kind === 'driver' ? fold(entity.key) : undefined,
-      names: namesOf(entity).map(nameForms),
+      names: namesOf(entity),
     }));
     preparedByState.set(state, list);
   }
@@ -197,6 +197,7 @@ interface Query {
   plate: string;
   full: string;
   bare: string;
+  marked: boolean;
   trigrams: Set<string>;
 }
 
@@ -206,7 +207,12 @@ interface Query {
  * still being typed ("quán b") does not wipe out every place it starts.
  */
 function nameScore(q: Query, name: NameForms): number {
-  const score = Math.max(wordScore(q.bare, name.bare), wordScore(q.full, name.full));
+  const score = Math.max(
+    wordScore(q.bare, name.bare),
+    wordScore(q.full, name.full),
+    name.separated === name.full ? 0 : wordScore(q.full, name.separated),
+  );
+  if (score === EXACT && q.marked && q.bare !== name.bare) return INSIDE_WORD;
   if (score > 0 || q.bare.length < MIN_PLATE_QUERY || name.bare === '') return score;
   name.trigrams ??= trigrams(name.bare);
   const similarity = trigramSimilarity(q.trigrams, name.trigrams);
@@ -249,9 +255,15 @@ export function searchHits(state: State, query: string): SearchHit[] {
   const trimmed = query.trim();
   if (trimmed === '') return [];
 
-  const full = foldForSearch(trimmed);
-  const bare = stripGenericPrefix(full);
-  const q: Query = { plate: normalizePlate(trimmed), full, bare, trigrams: trigrams(bare) };
+  const full = foldName(trimmed);
+  const bare = normalizeName(trimmed);
+  const q: Query = {
+    plate: normalizePlate(trimmed),
+    full,
+    bare,
+    marked: hasVietnameseMarks(trimmed),
+    trigrams: trigrams(bare),
+  };
 
   const best = new Map<string, { entity: Entity; score: number }>();
   for (const p of prepared(state)) {

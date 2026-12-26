@@ -179,13 +179,15 @@ Nguyên tắc: **khóa là thứ không đổi, nhãn là thứ thấy được.
 
 ### `driver`
 
-Khóa là biển số chuẩn hóa: bỏ mọi ký tự không phải chữ hoặc số, in hoa. `59H1-234.56` và `59-H1 23456` đều thành `59H123456`.
+Khóa là biển số chuẩn hóa: đổi `Đ` (và chữ eth `Ð` mà OCR viết thay) thành `D`, bỏ mọi ký tự không phải chữ hoặc số, in hoa. `59H1-234.56` và `59-H1 23456` đều thành `59H123456`; `59MĐ1-234.56` thành `59MD123456`, tách khỏi `59M1-234.56`. (Luật Đ thêm ngày 2026-12-26.)
 
 Tên tài xế chỉ là nhãn: app đặt xe đổi tên hiển thị, và một biển số có thể nhiều người chạy (xe thuê, xe gia đình). App vẫn nhận ra **xe**, và hiện cả danh sách tên đã từng gặp để huynh tự đối chiếu.
 
 ### `restaurant`
 
 Không có khóa sạch. Khóa là tên chuẩn hóa cộng toạ độ nếu có. Chuẩn hóa tên: NFD rồi bỏ dấu, lowercase, gộp khoảng trắng, bỏ các tiền tố chung chung `quán`, `tiệm`, `nhà hàng`, `cửa hàng` (chỉ bỏ ở đầu chuỗi, và chỉ các từ trong danh sách này, để không làm sai nghĩa tên riêng).
+
+Ba luật thêm ngày 2026-12-26, trước event quán đầu tiên: `Đ` và chữ eth `Ð` đều thành `d`; một chữ cái đứng riêng nối liền với số ngay sau nó, nên "Q.1", "Q 1" và "Q1" là một ("Phở 24" giữ nguyên hai từ); tiền tố chung chung chỉ bị bỏ khi viết đúng dấu hoặc không dấu, nên "Quận 1 Bistro", "Quân Mập" và "Nhà Hằng Bistro" giữ khóa `quan 1 bistro`, `quan map`, `nha hang bistro`, còn "Quán Mập" và "Quan Map" đều là `map`. Đánh đổi: tên không dấu thì không phân biệt được, vẫn bỏ tiền tố; OCR đọc sai dấu ("Quàn") thì giữ nguyên, thành quán khác.
 
 Hai thực thể cách nhau **dưới 150m** mà tên gần giống thì app **hỏi** "có phải quán này không". Không tự gộp (D9). Đồng ý thì ghi event `merge`.
 
@@ -242,7 +244,7 @@ Quy tắc này là hàm thuần, có test bảng ca.
 
 **Tên:** bỏ dấu, lowercase, dấu câu thành ngắt từ, rồi so **theo từ**, chữ cuối luôn được coi là đang gõ dở. Thứ tự ưu tiên: khớp đúng cả tên, nguyên từ ở đầu tên, nguyên từ ở giữa, phần đầu một từ ở đầu tên, phần đầu một từ ở giữa, mảnh giữa một từ (từ 4 ký tự), cuối cùng là trigram cho lỗi gõ. Nguyên từ xếp trên phần đầu từ, nên "pho" ra "Phở 24" trước "Phòng trà". Mỗi tên được so hai dạng, bỏ tiền tố chung chung và nguyên văn, nên gõ dở "quán b" vẫn ra "Quán Ba Ghi". Bằng điểm thì lần gặp gần nhất đứng trước.
 
-Phần gấp chữ của tìm kiếm **tách khỏi khóa**: khóa nằm vĩnh viễn trong kho nên không đổi được nếu không có migration, còn tìm kiếm thì đổi thoải mái. Ví dụ chữ `Ð` (eth) mà OCR viết thay cho `Đ` được tìm kiếm gấp thành `d`, nhưng khóa vẫn giữ nguyên. Tìm kiếm chạy trong bộ nhớ (§7), không qua FTS5; dạng tìm của mọi tên dựng một lần cho mỗi lần index đổi. (Cập nhật 2026-10-18.)
+Khóa nằm vĩnh viễn trong kho nên không đổi được nếu không có migration, còn tìm kiếm thì đổi thoải mái. Từ ngày 2026-12-26 cả hai dùng chung một phép gấp chữ (`foldName`), nên đổi `foldName` là đổi khóa; tìm kiếm cần luật riêng thì gấp thêm ở `src/search/fuzzy.ts`. Tìm kiếm chạy trong bộ nhớ (§7), không qua FTS5; dạng tìm của mọi tên dựng một lần cho mỗi lần index đổi. (Cập nhật 2026-10-18.)
 
 Toàn bộ khớp mờ chạy trên index ở máy, nên **mất mạng, Atomman tắt, đi tỉnh, vẫn tra được**.
 

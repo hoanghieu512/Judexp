@@ -73,6 +73,12 @@ describe('mergeCandidates', () => {
     expect(candidateKeys(st, 'com tam ba ghi')).toEqual(['com tam ba ghi q7']);
   });
 
+  it('still suggests a name ending in a single letter when the longer one goes on with a number', () => {
+    const st = stateWith(place('circle k', 'Circle K'), place('circle k123 le loi', 'Circle K 123 Lê Lợi'));
+    expect(candidateKeys(st, 'circle k')).toEqual(['circle k123 le loi']);
+    expect(candidateKeys(st, 'circle k123 le loi')).toEqual(['circle k']);
+  });
+
   it('keeps an older accurate position when the newest one is too vague to use', () => {
     const accurateVisit = { ...place('bun bo hue 14', 'Bún Bò Huế 14', far), createdAt: '2026-10-16T10:00:00Z' };
     const vagueVisit = {
