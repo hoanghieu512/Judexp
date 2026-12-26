@@ -32,7 +32,7 @@ Thiết kế, quyết định và rủi ro: **[spec](docs/superpowers/specs/2026
 | M2 | Phase test parser đối đầu (OCR local và vision LLM) | Chưa làm, chờ bộ 25 tới 30 ảnh thật |
 | M3 | Worker, share ảnh, nạp nền từ lịch sử, camera chụp tại chỗ | Chưa làm |
 | M4 | Nhắc chấm 90 phút, nút trên thông báo, hộp Chờ chấm | Xong (`v0.2.0`); spike S5 đã đóng |
-| M5 | Theme Watercolor Sài Gòn (ngày, đêm theo máy) và bộ nhận diện xích lô: icon app, icon thông báo, màn mở app, màn chờ mở kho, bộ 4 icon loại, hình màn tìm không thấy | Xong trên branch `claude/relaxed-planck-ifz792`, chưa gắn tag ([spec Watercolor](docs/superpowers/specs/2026-10-27-judexp-watercolor-design.md), [plan](docs/superpowers/plans/2026-10-27-judexp-watercolor.md)); spike S6 đã đóng |
+| M5 | Theme Watercolor Sài Gòn (ngày, đêm theo máy) và bộ nhận diện xích lô: icon app, icon thông báo, màn mở app, màn chờ mở kho, bộ 4 icon loại, hình màn tìm không thấy | Xong (`v0.3.0`) ([spec Watercolor](docs/superpowers/specs/2026-10-27-judexp-watercolor-design.md), [plan](docs/superpowers/plans/2026-10-27-judexp-watercolor.md)); spike S6 đã đóng |
 
 Lịch sử thay đổi: **[CHANGELOG.md](CHANGELOG.md)**.
 
@@ -139,7 +139,7 @@ Chưa có bản release ký: Judexp chưa có keystore riêng. Khi cần thì th
 
 ## Version
 
-Một nguồn duy nhất là `package.json` (hiện `0.2.0`, tag `v0.2.0`), như Gu Library. `android/app/build.gradle` đọc `versionName` từ đó và tính `versionCode` = major × 10000 + minor × 100 + patch (0.2.0 là 200), nên không bao giờ quên tăng. Vite inject `__APP_VERSION__`; Cài đặt hiện "Judexp phiên bản X" ở mục Máy này, và preflight e2e in đúng số đó. Bump version là sửa `package.json` (`npm version x.y.z --no-git-tag-version`, sửa luôn `package-lock.json`) rồi build lại; đừng sửa hai chỗ.
+Một nguồn duy nhất là `package.json` (hiện `0.3.0`, tag `v0.3.0`), như Gu Library. `android/app/build.gradle` đọc `versionName` từ đó và tính `versionCode` = major × 10000 + minor × 100 + patch (0.3.0 là 300), nên không bao giờ quên tăng. Vite inject `__APP_VERSION__`; Cài đặt hiện "Judexp phiên bản X" ở mục Máy này, và preflight e2e in đúng số đó. Bump version là sửa `package.json` (`npm version x.y.z --no-git-tag-version`, sửa luôn `package-lock.json`) rồi build lại; đừng sửa hai chỗ.
 
 ---
 
