@@ -8,15 +8,20 @@
  *
  * Search folds text with `foldName`, the same as keys. Keys never go through
  * this file: they live in the kho for good, so search may change freely while
- * a change to `foldName` or `normalizeName` would split entities already written.
+ * a change to `foldName` or `restaurantKey` would split entities already written.
  */
 
 import {
+  bareRestaurantKey,
+  firstWord,
+  firstWordOfKey,
   foldName,
   hasVietnameseMarks,
   normalizeName,
   normalizePlate,
+  restaurantOfDish,
   separateLetterFromNumber,
+  type FirstWord,
 } from '../domain/keys';
 import { instant, type Entity, type State } from '../domain/reduce';
 
@@ -54,7 +59,12 @@ const PLATE_SUFFIX = 70;
 const PLATE_ONE_EDIT = 60;
 const INSIDE_WORD = 50;
 const PLATE_INSIDE = 50;
+const OTHER_NUMBER_AT_START = 79;
+const OTHER_NUMBER_INSIDE = 69;
+const LOOKALIKE_NAME = 49;
+const DISH_OF_RESTAURANT = 45;
 const TRIGRAM_MAX = 40;
+const DISH_OF_SIMILAR_RESTAURANT = 5;
 
 function fold(plate: string): string {
   return [...plate].map((c) => LOOKALIKES[c] ?? c).join('');
@@ -112,6 +122,10 @@ function wordEndsAt(value: string, end: number): boolean {
   return end === value.length || value[end] === ' ';
 }
 
+function cutsNumber(query: string, value: string, end: number): boolean {
+  return /\d$/.test(query) && /\d/.test(value[end] ?? '') && /\p{L}/u.test(query);
+}
+
 /**
  * How `query` sits in `value`, both folded into space-separated words. The
  * last word of a query may still be being typed, so it also matches as the
@@ -125,12 +139,12 @@ function wordScore(query: string, value: string): number {
   let best = 0;
   if (value.startsWith(query)) {
     if (wordEndsAt(value, query.length)) return WHOLE_AT_START;
-    best = PREFIX_AT_START;
+    best = cutsNumber(query, value, query.length) ? OTHER_NUMBER_AT_START : PREFIX_AT_START;
   }
   const needle = ` ${query}`;
   for (let at = value.indexOf(needle); at >= 0; at = value.indexOf(needle, at + 1)) {
     if (wordEndsAt(value, at + needle.length)) return Math.max(best, WHOLE_INSIDE);
-    best = Math.max(best, PREFIX_INSIDE);
+    best = Math.max(best, cutsNumber(query, value, at + needle.length) ? OTHER_NUMBER_INSIDE : PREFIX_INSIDE);
   }
   if (best === 0 && query.length >= MIN_INNER_QUERY && value.includes(query)) best = INSIDE_WORD;
   return best;
@@ -141,6 +155,7 @@ interface NameForms {
   full: string;
   bare: string;
   separated: string;
+  first: FirstWord;
   /** Built on first need: most names never get that far down. */
   trigrams?: Set<string>;
 }
@@ -150,11 +165,12 @@ interface Prepared {
   /** The plate folded for lookalikes; drivers only. */
   plate?: string;
   names: NameForms[];
+  eatenAt: NameForms[];
 }
 
-function nameForms(raw: string, bare: string): NameForms {
+function nameForms(raw: string, bare: string, first: FirstWord): NameForms {
   const full = foldName(raw);
-  return { full, bare, separated: separateLetterFromNumber(full) };
+  return { full, bare, separated: separateLetterFromNumber(full), first };
 }
 
 /**
@@ -164,6 +180,14 @@ function nameForms(raw: string, bare: string): NameForms {
  * built once per state and dropped with it.
  */
 const preparedByState = new WeakMap<State, Prepared[]>();
+
+function formsOfLabel(label: string): NameForms {
+  return nameForms(label, normalizeName(label), firstWord(label));
+}
+
+function formsOfRestaurantKey(key: string): NameForms {
+  return nameForms(key, foldName(bareRestaurantKey(key)), firstWordOfKey(key));
+}
 
 /**
  * The strings an entity is found by as a name. A driver's plate goes through
@@ -175,9 +199,14 @@ const preparedByState = new WeakMap<State, Prepared[]>();
 function namesOf(entity: Entity): NameForms[] {
   const labels =
     entity.kind === 'driver' ? entity.labels.filter((label) => normalizePlate(label) !== entity.key) : entity.labels;
-  const names = labels.map((label) => nameForms(label, normalizeName(label)));
-  if (entity.kind === 'driver' || entity.kind === 'place') return names;
-  return [nameForms(entity.key, foldName(entity.key)), ...names];
+  const names = labels.map(formsOfLabel);
+  return entity.kind === 'restaurant' ? [formsOfRestaurantKey(entity.key), ...names] : names;
+}
+
+function restaurantNamesOf(dish: Entity): NameForms[] {
+  if (dish.kind !== 'dish') return [];
+  const label = dish.restaurantLabel ? [formsOfLabel(dish.restaurantLabel)] : [];
+  return [formsOfRestaurantKey(restaurantOfDish(dish.key)), ...label];
 }
 
 function prepared(state: State): Prepared[] {
@@ -187,6 +216,7 @@ function prepared(state: State): Prepared[] {
       entity,
       plate: entity.kind === 'driver' ? fold(entity.key) : undefined,
       names: namesOf(entity),
+      eatenAt: restaurantNamesOf(entity),
     }));
     preparedByState.set(state, list);
   }
@@ -197,8 +227,20 @@ interface Query {
   plate: string;
   full: string;
   bare: string;
+  first: FirstWord;
   marked: boolean;
   trigrams: Set<string>;
+}
+
+function sameFirstWordScore(q: Query, name: NameForms, asBare: number, asWritten: number): number {
+  const best = Math.max(asBare, asWritten);
+  const { generic, looksGeneric } = q.first;
+  let sure = best;
+  if (looksGeneric && name.first.generic !== '') sure = asBare;
+  else if (generic !== '' && name.first.looksGeneric) sure = q.marked ? 0 : best;
+  else if (generic !== '' && name.first.generic === '') sure = asWritten;
+  else if (generic !== '' && generic !== name.first.generic) sure = 0;
+  return sure > 0 || best === 0 ? sure : LOOKALIKE_NAME;
 }
 
 /**
@@ -207,12 +249,12 @@ interface Query {
  * still being typed ("quán b") does not wipe out every place it starts.
  */
 function nameScore(q: Query, name: NameForms): number {
-  const score = Math.max(
-    wordScore(q.bare, name.bare),
+  const asBare = wordScore(q.bare, name.bare);
+  const asWritten = Math.max(
     wordScore(q.full, name.full),
     name.separated === name.full ? 0 : wordScore(q.full, name.separated),
   );
-  if (score === EXACT && q.marked && q.bare !== name.bare) return INSIDE_WORD;
+  const score = sameFirstWordScore(q, name, asBare, asWritten);
   if (score > 0 || q.bare.length < MIN_PLATE_QUERY || name.bare === '') return score;
   name.trigrams ??= trigrams(name.bare);
   const similarity = trigramSimilarity(q.trigrams, name.trigrams);
@@ -224,6 +266,11 @@ function scoreEntity(p: Prepared, q: Query): number {
   for (const name of p.names) {
     if (best === EXACT) break;
     best = Math.max(best, nameScore(q, name));
+  }
+  for (const name of p.eatenAt) {
+    if (best >= DISH_OF_RESTAURANT) break;
+    const score = nameScore(q, name);
+    if (score > 0) best = Math.max(best, isSimilarOnly(score) ? DISH_OF_SIMILAR_RESTAURANT : DISH_OF_RESTAURANT);
   }
   return best;
 }
@@ -238,11 +285,19 @@ export type HitMatch = 'exact' | 'prefix' | 'loose';
 export interface SearchHit {
   entity: Entity;
   match: HitMatch;
+  similar?: boolean;
+  dishOf?: boolean;
+}
+
+function isSimilarOnly(score: number): boolean {
+  return (
+    score <= TRIGRAM_MAX || score === LOOKALIKE_NAME || score === OTHER_NUMBER_AT_START || score === OTHER_NUMBER_INSIDE
+  );
 }
 
 function matchOf(score: number): HitMatch {
   if (score === EXACT) return 'exact';
-  return score === WHOLE_AT_START || score === PREFIX_AT_START ? 'prefix' : 'loose';
+  return score === WHOLE_AT_START || score === PREFIX_AT_START || score === OTHER_NUMBER_AT_START ? 'prefix' : 'loose';
 }
 
 /**
@@ -261,6 +316,7 @@ export function searchHits(state: State, query: string): SearchHit[] {
     plate: normalizePlate(trimmed),
     full,
     bare,
+    first: firstWord(trimmed),
     marked: hasVietnameseMarks(trimmed),
     trigrams: trigrams(bare),
   };
@@ -283,7 +339,7 @@ export function searchHits(state: State, query: string): SearchHit[] {
         instant(b.entity.lastSeen) - instant(a.entity.lastSeen) ||
         a.entity.key.localeCompare(b.entity.key),
     )
-    .map(({ entity, score }) => ({ entity, match: matchOf(score) }));
+    .map(({ entity, score }) => ({ entity, match: matchOf(score), similar: isSimilarOnly(score), dishOf: score === DISH_OF_RESTAURANT }));
 }
 
 export function searchEntities(state: State, query: string): Entity[] {

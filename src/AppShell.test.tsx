@@ -613,3 +613,179 @@ describe('AppShell, reminders', () => {
     expect(files.size).toBe(0);
   });
 });
+
+describe('AppShell, a rating clears the reminder it answers', () => {
+  const khoPrefs = () => fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.device': 'dgen1' });
+  const target = { kind: 'driver' as const, key: '59H123456', label: '59H1-234.56' };
+  const other = { kind: 'driver' as const, key: '51A99999', label: '51A-999.99' };
+
+  async function quickRate(plate: string) {
+    fireEvent.click(await screen.findByRole('button', { name: /chấm nhanh/i }));
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: plate } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm xấu' }));
+    fireEvent.click(screen.getByRole('button', { name: /lưu/i }));
+  }
+
+  it('after a quick rating, and leaves every other reminder alone', async () => {
+    const { deps, files } = fakeKho();
+    const mine = reminderFor(target, NOW, ROOT_URI);
+    const kept = [reminderFor(other, NOW, ROOT_URI), reminderFor(target, NOW, 'content://kho-qa')];
+    const r = fakeReminders({ pending: [mine, ...kept] });
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await quickRate('59H1-234.56');
+    await waitFor(() => expect(r.state.pending).toEqual(kept));
+    expect(r.calls.cancel).toEqual([mine.notificationId]);
+    expect(files.size).toBe(1);
+    await waitFor(() => expect(screen.queryByTestId('reminder-driver:59H123456')).not.toBeInTheDocument());
+    expect(screen.getByTestId('reminder-driver:51A99999')).toBeInTheDocument();
+  });
+
+  it('after a past rating is corrected', async () => {
+    const { deps } = fakeKho();
+    const r = fakeReminders();
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await quickRate('59H1-234.56');
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: '59H123456' } });
+    fireEvent.click(await screen.findByTestId('entity-59H123456'));
+    await waitFor(() => expect(r.state.pending).toHaveLength(1));
+    fireEvent.click((await screen.findAllByTestId('encounter'))[0]);
+    fireEvent.click(screen.getByRole('button', { name: /^tốt$/i }));
+    await waitFor(() => expect(r.state.pending).toEqual([]));
+  });
+
+  const tapped = (lookedUpAt: string): ReminderAnswer => ({
+    answerId: `answer-${lookedUpAt}`,
+    reminderId: 'driver:59H123456',
+    kind: 'driver',
+    key: '59H123456',
+    label: '59H1-234.56',
+    lookedUpAt,
+    expiresAt: '2026-10-18T10:00:00.000Z',
+    answer: 'good',
+    answeredAt: '2026-10-16T11:59:50.000Z',
+    khoUri: ROOT_URI,
+  });
+
+  it('drops the answer just tapped on the notification for the same ride, and keeps one from another day', async () => {
+    const { deps, files } = fakeKho();
+    const r = fakeReminders();
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await screen.findByRole('searchbox');
+    const yesterday = tapped('2026-10-15T12:00:00.000Z');
+    r.state.answers.push(tapped('2026-10-16T10:00:00.000Z'), yesterday);
+    await quickRate('59H1-234.56');
+    await waitFor(() => expect(r.state.answers).toEqual([yesterday]));
+    expect([...files.values()].map((f) => JSON.parse(f).source.kind)).toEqual(['manual']);
+  });
+
+  it('keeps the reminder when the rating could not be written', async () => {
+    const { deps } = fakeKho();
+    deps.saf.writeFile = async () => {
+      throw new Error('disk full');
+    };
+    const r = fakeReminders({ pending: [reminderFor(target, NOW, ROOT_URI)] });
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await quickRate('59H1-234.56');
+    await screen.findByRole('alert');
+    expect(r.state.pending).toHaveLength(1);
+  });
+});
+
+describe('AppShell, a new restaurant that may be a known one', () => {
+  const khoPrefs = () => fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.device': 'dgen1' });
+  const question = /có phải cùng một quán/i;
+
+  async function rateRestaurant(name: string) {
+    fireEvent.click(await screen.findByRole('button', { name: /chấm nhanh/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^quán$/i }));
+    fireEvent.change(screen.getByLabelText(/tên quán/i), { target: { value: name } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: /lưu/i }));
+    await screen.findByRole('searchbox');
+  }
+  const written = (files: Map<string, string>) => [...files.values()].map((f) => JSON.parse(f));
+  const open = (deps: KhoDeps, prefs: PrefsStore) =>
+    render(<AppShell deps={deps} prefs={prefs} snapshots={memorySnapshots()} reminders={noReminders()} clock={() => NOW} />);
+
+  it('asks right after saving and merges the new one into the known one', async () => {
+    const { deps, files } = fakeKho();
+    open(deps, khoPrefs());
+    await rateRestaurant('Nhà hàng Ngon');
+    await screen.findByTestId('entity-nhà hàng ngon');
+    expect(screen.queryByText(question)).not.toBeInTheDocument();
+    await rateRestaurant('Quán Ngon');
+    const asked = await screen.findByText(question);
+    expect(asked).toHaveTextContent('Quán Ngon');
+    expect(asked).toHaveTextContent('Nhà hàng Ngon');
+    expect(screen.getByTestId('entity-quán ngon')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /đúng, gộp/i }));
+    await waitFor(() => expect(files.size).toBe(3));
+    expect(written(files).find((e) => e.type === 'merge')).toMatchObject({ fromKey: 'quán ngon', intoKey: 'nhà hàng ngon' });
+    await waitFor(() => expect(screen.queryByTestId('entity-quán ngon')).not.toBeInTheDocument());
+    expect(screen.queryByText(question)).not.toBeInTheDocument();
+    expect(screen.getByTestId('entity-key-nhà hàng ngon')).toHaveTextContent('Nhà hàng Ngon');
+  });
+
+  it('remembers "Không phải" after the app is closed, and never asks about that pair again', async () => {
+    const { deps, files } = fakeKho();
+    const prefs = khoPrefs();
+    const first = open(deps, prefs);
+    await rateRestaurant('Nhà hàng Ngon');
+    await screen.findByTestId('entity-nhà hàng ngon');
+    await rateRestaurant('Quán Ngon');
+    await screen.findByText(question);
+    fireEvent.click(screen.getByRole('button', { name: /không phải/i }));
+    await waitFor(() => expect(screen.queryByText(question)).not.toBeInTheDocument());
+    expect(files.size).toBe(2);
+    first.unmount();
+
+    open(deps, prefs);
+    fireEvent.click(await screen.findByTestId('entity-quán ngon'));
+    await screen.findAllByTestId('encounter');
+    expect(screen.queryByText(question)).not.toBeInTheDocument();
+  });
+
+  it('clears the reminder of the known restaurant when the one just rated is merged into it', async () => {
+    const { deps } = fakeKho();
+    const r = fakeReminders();
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await rateRestaurant('Quán Ngon');
+    await screen.findByTestId('entity-quán ngon');
+    r.state.pending = [
+      reminderFor({ kind: 'restaurant', key: 'quán ngon', label: 'Quán Ngon' }, NOW, ROOT_URI),
+      reminderFor({ kind: 'restaurant', key: 'pho hoa', label: 'Phở Hòa' }, NOW, ROOT_URI),
+    ];
+    await rateRestaurant('Ngon');
+    await screen.findByText(question);
+    expect(r.state.pending).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: /đúng, gộp/i }));
+    await waitFor(() => expect(r.state.pending.map((p) => p.key)).toEqual(['pho hoa']));
+  });
+
+  it('does not interrupt a save over a name that is only alike', async () => {
+    const { deps, files } = fakeKho();
+    open(deps, khoPrefs());
+    await rateRestaurant('Phở Ngon Q1');
+    await screen.findByTestId('entity-pho ngon q1');
+    await rateRestaurant('Quán Ngon');
+    await waitFor(() => expect(files.size).toBe(2));
+    fireEvent.click(await screen.findByTestId('entity-quán ngon'));
+    expect(await screen.findByText(question)).toHaveTextContent('Phở Ngon Q1');
+    fireEvent.click(screen.getByRole('button', { name: /tra cứu/i }));
+    await screen.findByTestId('entity-quán ngon');
+    expect(screen.queryByText(question)).not.toBeInTheDocument();
+  });
+
+  it('does not ask when a known restaurant is rated again', async () => {
+    const { deps, files } = fakeKho();
+    open(deps, khoPrefs());
+    await rateRestaurant('Nhà hàng Ngon');
+    await screen.findByTestId('entity-nhà hàng ngon');
+    await rateRestaurant('Quán Ngon');
+    await screen.findByText(question);
+    await rateRestaurant('Nhà hàng Ngon');
+    await waitFor(() => expect(files.size).toBe(3));
+    await waitFor(() => expect(screen.queryByText(question)).not.toBeInTheDocument());
+  });
+});

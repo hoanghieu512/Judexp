@@ -18,6 +18,7 @@ export interface EntityRef {
   key: string;
   /** What the name looked like at the time; labels change, keys do not. */
   label?: string;
+  restaurantLabel?: string;
 }
 
 export interface Geo {
@@ -92,6 +93,7 @@ function isEntityRef(value: unknown): boolean {
   const ref = value as Partial<EntityRef>;
   if (typeof ref.key !== 'string' || ref.key === '') return false;
   if (!ENTITY_KINDS.includes(ref.kind as EntityKind)) return false;
+  if (ref.restaurantLabel !== undefined && typeof ref.restaurantLabel !== 'string') return false;
   return ref.label === undefined || typeof ref.label === 'string';
 }
 

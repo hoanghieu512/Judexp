@@ -11,8 +11,7 @@ import {
   setDeviceId,
   setKho,
   setPin,
-  type PrefsStore,
-} from './settings';
+  type PrefsStore, addNotSame, getNotSame } from './settings';
 
 function fakeStore(seed: Record<string, string> = {}): PrefsStore {
   const data = new Map(Object.entries(seed));
@@ -133,5 +132,32 @@ describe('syncthing config', () => {
       store,
     );
     expect((await getSyncConfig(store)).folderId).toBe('judexp-hieu-qa');
+  });
+});
+
+describe('pairs answered "Không phải"', () => {
+  it('starts empty, keeps each pair once and keeps each kho apart', async () => {
+    const store = fakeStore();
+    expect(await getNotSame('content://a', store)).toEqual([]);
+    await addNotSame('content://a', 'x', store);
+    await addNotSame('content://a', 'x', store);
+    expect(await addNotSame('content://a', 'y', store)).toEqual(['x', 'y']);
+    expect(await getNotSame('content://a', store)).toEqual(['x', 'y']);
+    expect(await getNotSame('content://b', store)).toEqual([]);
+  });
+
+  it('reads an unreadable value as no answers', async () => {
+    const store = fakeStore();
+    await addNotSame('content://a', 'x', store);
+    await store.set('judexp.notSame', '{broken');
+    expect(await getNotSame('content://a', store)).toEqual([]);
+  });
+});
+
+describe('pairs answered "Không phải", close together', () => {
+  it('keeps both answers', async () => {
+    const store = fakeStore();
+    await Promise.all([addNotSame('content://a', 'x', store), addNotSame('content://a', 'y', store)]);
+    expect(await getNotSame('content://a', store)).toEqual(['x', 'y']);
   });
 });

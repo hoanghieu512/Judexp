@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { searchHits } from '../search/fuzzy';
 import { lookupTarget, targetOf } from '../search/lookupTarget';
 import type { LookupTarget, Reminder } from '../domain/reminders';
@@ -42,10 +42,12 @@ export default function LookupPage({
   onLookup,
   reminders = [],
   onAnswer = () => {},
+  question,
 }: {
   state: State;
   now: Date;
   onOpen?: (key: string) => void;
+  question?: ReactNode;
   reminders?: Reminder[];
   onAnswer?: (reminder: Reminder, answer: Answer) => void;
   /** A lookup that clearly names one entity has finished (§9.3 reminder). */
@@ -122,6 +124,7 @@ export default function LookupPage({
         <DecisionCard query={query} hits={hits} now={now} onOpen={openResult} />
       ) : (
         <>
+          {question}
           <PendingBox reminders={reminders} unrated={unrated} now={now} onAnswer={onAnswer} onOpen={(key) => onOpen?.(key)} />
           <h2 className="jx-section-title">Gặp gần đây</h2>
           {recent.map((entity) => (

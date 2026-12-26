@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyEvents, emptyState } from './reduce';
+import { applyEvents, emptyState, survivingKey } from './reduce';
 import type { JudexpEvent } from './events';
 
 let seq = 0;
@@ -214,5 +214,67 @@ describe('applyEvents, findings from the branch review', () => {
     const entity = s.entities.get('59H123456')!;
     expect(entity.lastSeen).toBe('2026-10-16T13:00:00Z');
     expect(entity.encounters.map((e) => e.verdict)).toEqual(['bad', 'good']);
+  });
+});
+
+describe('applyEvents, dishes', () => {
+  const dish = (key: string, over: Partial<JudexpEvent> = {}) =>
+    ev({ entityRef: { kind: 'dish', key, label: 'Phở bò', restaurantLabel: 'Quán Ngon' }, ...over });
+
+  it('remembers the name of the restaurant a dish was eaten at', () => {
+    const s = applyEvents(emptyState(), [dish('quán ngon::pho bo')]);
+    expect(s.entities.get('quán ngon::pho bo')?.restaurantLabel).toBe('Quán Ngon');
+  });
+
+  it('moves a dish along when its restaurant is merged into another', () => {
+    const merge = ev({ type: 'merge', fromKey: 'quán ngon', intoKey: 'nhà hàng ngon', entityRef: null, verdict: undefined });
+    const both = [dish('quán ngon::pho bo'), dish('nhà hàng ngon::pho bo')];
+    const s = applyEvents(emptyState(), [...both, merge]);
+    expect(s.entities.get('nhà hàng ngon::pho bo')?.encounters).toHaveLength(2);
+    expect(s.entities.has('quán ngon::pho bo')).toBe(false);
+  });
+});
+
+describe('applyEvents, merged restaurants', () => {
+  const at = (minute: number) => `2026-10-16T12:0${minute}:00Z`;
+  const restaurant = (key: string, label: string) => ev({ entityRef: { kind: 'restaurant', key, label } });
+  const merge = (fromKey: string, intoKey: string, minute: number) =>
+    ev({ type: 'merge', fromKey, intoKey, entityRef: null, verdict: undefined, createdAt: at(minute) });
+  const two = () => [restaurant('quán ngon', 'Quán Ngon'), restaurant('nhà hàng ngon', 'Nhà hàng Ngon')];
+  const dish = ev({ entityRef: { kind: 'dish', key: 'quán ngon::pho bo', label: 'Phở bò', restaurantLabel: 'Quán Ngon' } });
+
+  it('names the surviving restaurant on a dish', () => {
+    const s = applyEvents(emptyState(), [...two(), dish, merge('quán ngon', 'nhà hàng ngon', 1)]);
+    expect(s.entities.get('nhà hàng ngon::pho bo')?.restaurantLabel).toBe('Nhà hàng Ngon');
+  });
+
+  it('follows a dish to the surviving restaurant', () => {
+    const s = applyEvents(emptyState(), [...two(), dish, merge('quán ngon', 'nhà hàng ngon', 1)]);
+    expect(survivingKey(s, 'quán ngon::pho bo')).toBe('nhà hàng ngon::pho bo');
+    expect(survivingKey(s, 'quán ngon')).toBe('nhà hàng ngon');
+    expect(survivingKey(s, '59H123456')).toBe('59H123456');
+  });
+
+  it('keeps one survivor when two phones merged the same pair in opposite directions', () => {
+    const s = applyEvents(emptyState(), [
+      ...two(),
+      merge('quán ngon', 'nhà hàng ngon', 1),
+      merge('nhà hàng ngon', 'quán ngon', 2),
+    ]);
+    expect(s.entities.get('nhà hàng ngon')?.mergedInto).toBeUndefined();
+    expect(s.entities.get('nhà hàng ngon')?.encounters).toHaveLength(2);
+    expect(s.entities.get('quán ngon')?.mergedInto).toBe('nhà hàng ngon');
+  });
+
+  it('ignores a merge that would close a longer loop', () => {
+    const s = applyEvents(emptyState(), [
+      ...two(),
+      restaurant('ngon', 'Ngon'),
+      merge('quán ngon', 'nhà hàng ngon', 1),
+      merge('nhà hàng ngon', 'ngon', 2),
+      merge('ngon', 'quán ngon', 3),
+    ]);
+    expect([...s.entities.values()].filter((e) => !e.mergedInto).map((e) => e.key)).toEqual(['ngon']);
+    expect(s.entities.get('ngon')?.encounters).toHaveLength(3);
   });
 });

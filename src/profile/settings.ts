@@ -9,6 +9,7 @@
 
 import { Preferences } from '@capacitor/preferences';
 import { normalizeName } from '../domain/keys';
+import { inTurn } from '../storage/inTurn';
 import type { SyncConfig } from '../sync/status';
 
 export interface PrefsStore {
@@ -35,6 +36,7 @@ const KEY_DEVICE = 'judexp.device';
 const KEY_PIN = 'judexp.pin';
 const KEY_AUTHOR = 'judexp.author';
 const KEY_SYNC = 'judexp.syncthing';
+const KEY_NOT_SAME = 'judexp.notSame';
 
 export interface KhoChoice {
   /** SAF tree uri of the kho root, the folder Syncthing replicates. */
@@ -57,6 +59,28 @@ export async function getKho(store: PrefsStore = capacitorStore): Promise<KhoCho
 
 export async function setKho(choice: KhoChoice, store: PrefsStore = capacitorStore): Promise<void> {
   await store.set(KEY_KHO, JSON.stringify(choice));
+}
+
+async function readNotSame(store: PrefsStore): Promise<Record<string, string[]>> {
+  try {
+    const value: unknown = JSON.parse((await store.get(KEY_NOT_SAME)) ?? '{}');
+    return typeof value === 'object' && value !== null ? (value as Record<string, string[]>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function getNotSame(khoUri: string, store: PrefsStore = capacitorStore): Promise<string[]> {
+  const pairs = (await readNotSame(store))[khoUri];
+  return Array.isArray(pairs) ? pairs : [];
+}
+
+export function addNotSame(khoUri: string, pair: string, store: PrefsStore = capacitorStore): Promise<string[]> {
+  return inTurn(store, async () => {
+    const pairs = [...new Set([...(await getNotSame(khoUri, store)), pair])];
+    await store.set(KEY_NOT_SAME, JSON.stringify({ ...(await readNotSame(store)), [khoUri]: pairs }));
+    return pairs;
+  });
 }
 
 /** Keep only what is safe inside an event file name. */

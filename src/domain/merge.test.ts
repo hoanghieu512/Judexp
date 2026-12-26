@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { mergeCandidates } from './merge';
+import { restaurantKey } from './keys';
+import { mergeCandidates, pairId } from './merge';
 import { applyEvents, emptyState, type State } from './reduce';
 import type { Geo, JudexpEvent } from './events';
 
@@ -126,5 +127,36 @@ describe('mergeCandidates, kinds other than restaurant', () => {
   it('never suggests merging two drivers who happen to share a name label', () => {
     const st = stateWith(driver('51A11111', 'Anh Tuấn'), driver('77B99999', 'Anh Tuấn'));
     expect(mergeCandidates(st, st.entities.get('51A11111')!)).toEqual([]);
+  });
+});
+
+describe('mergeCandidates, names that differ only by a generic prefix', () => {
+  const named = (label: string) => place(restaurantKey(label), label);
+
+  it('asks about "Quán Ngon" and "Nhà hàng Ngon" instead of folding them', () => {
+    const st = stateWith(named('Nhà hàng Ngon'), named('Quán Ngon'));
+    expect(st.entities.size).toBe(2);
+    expect(candidateKeys(st, 'quán ngon')).toEqual(['nhà hàng ngon']);
+  });
+
+  it('puts the same name before one that merely contains it, and tells them apart', () => {
+    const st = stateWith(named('Phở Ngon Q1'), named('Nhà hàng Ngon'), named('Quán Ngon'));
+    const found = mergeCandidates(st, st.entities.get('quán ngon')!);
+    expect(found.map((c) => [c.entity.key, c.sameName])).toEqual([
+      ['nhà hàng ngon', true],
+      ['pho ngon q1', false],
+    ]);
+  });
+
+  it('asks about a short name with and without its prefix', () => {
+    const st = stateWith(named('Quán Mập'), named('Mập'));
+    expect(candidateKeys(st, 'map')).toEqual(['quán map']);
+  });
+});
+
+describe('pairId', () => {
+  it('is the same whichever side asks', () => {
+    expect(pairId('quán ngon', 'nhà hàng ngon')).toBe(pairId('nhà hàng ngon', 'quán ngon'));
+    expect(pairId('a', 'b')).not.toBe(pairId('a', 'c'));
   });
 });

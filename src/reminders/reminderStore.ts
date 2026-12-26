@@ -10,6 +10,7 @@
 import { Directory, Encoding, type FilesystemPlugin } from '@capacitor/filesystem';
 import type { EntityKind } from '../domain/events';
 import type { Reminder } from '../domain/reminders';
+import { inTurn } from '../storage/inTurn';
 
 export type Answer = 'good' | 'ok' | 'bad' | 'skip';
 
@@ -33,6 +34,15 @@ export interface ReminderStore {
   /** Oldest answeredAt first. Unreadable or malformed files are skipped. */
   answers(): Promise<ReminderAnswer[]>;
   clearAnswer(answerId: string): Promise<void>;
+}
+
+export function updatePending(store: ReminderStore, change: (list: Reminder[]) => Reminder[]): Promise<Reminder[]> {
+  return inTurn(store, async () => {
+    const list = await store.load();
+    const next = change(list);
+    if (next !== list) await store.save(next);
+    return next;
+  });
 }
 
 export type ReminderFs = Pick<FilesystemPlugin, 'readFile' | 'writeFile' | 'readdir' | 'deleteFile'>;

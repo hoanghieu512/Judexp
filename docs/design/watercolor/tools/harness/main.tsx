@@ -68,7 +68,7 @@ if (params.get('empty') !== '1') {
     res('Phở Hòa Pasteur', 18 * D, 'good', ['ngon']),
     res('Phở Hòa Pasteur', 7 * D, 'ok', ['đắt']),
     res('Lẩu Dê 404', 10 * H, null),
-    ev('dish', dishKey('Bún bò Huế O Xuân', 'Bún bò đặc biệt'), 'Bún bò đặc biệt', 1 * D, 'good', ['gọi lại', 'đáng tiền']),
+    ev('dish', dishKey(restaurantKey('Bún bò Huế O Xuân'), 'Bún bò đặc biệt'), 'Bún bò đặc biệt', 1 * D, 'good', ['gọi lại', 'đáng tiền']),
     ev('place', 'place-7f3a1c9e2b4d4e6fa1b2c3d4e5f60718', 'Cà phê Okkio', 6 * D, 'good', ['yên tĩnh', 'wifi tốt']),
   );
 }

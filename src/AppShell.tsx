@@ -3,20 +3,25 @@ import LookupPage from './ui/LookupPage';
 import QuickRateSheet from './ui/QuickRateSheet';
 import EntityPage from './ui/EntityPage';
 import SettingsPage from './ui/SettingsPage';
+import MergePrompt from './ui/MergePrompt';
 import PinGate from './ui/PinGate';
 import BootScreen from './ui/BootScreen';
 import { ensureKhoLayout, KhoUnreadableError, readWorkerLog, writeEvent, type KhoDeps, type KhoDirs } from './storage/kho';
 import { loadIndex, rebuildIndex, type Snapshot } from './index/store';
 import type { SnapshotStore } from './index/snapshotStore';
 import type { ReminderNativePlugin } from './plugins/reminders';
-import type { Answer, ReminderStore } from './reminders/reminderStore';
+import { updatePending, type Answer, type ReminderStore } from './reminders/reminderStore';
 import { eventFromAnswer, settleAnswers, type Identity } from './reminders/settle';
-import { remember, stillPending, type LookupTarget, type Reminder } from './domain/reminders';
-import { emptyState, type State } from './domain/reduce';
+import { remember, SAME_MEETING_MS, stillPending, type LookupTarget, type Reminder } from './domain/reminders';
+import { displayName } from './domain/displayName';
+import { mergeCandidates, pairId } from './domain/merge';
+import { emptyState, survivingKey, type State } from './domain/reduce';
 import {
+  addNotSame,
   getAuthor,
   getDeviceId,
   getKho,
+  getNotSame,
   getPin,
   getSyncConfig,
   khoLabelFromUri,
@@ -31,7 +36,7 @@ import {
 import { Saf } from './plugins/saf';
 import { Syncthing } from './plugins/syncthing';
 import { syncStatus, type SyncConfig, type SyncState } from './sync/status';
-import type { JudexpEvent } from './domain/events';
+import { newEncounter, type EntityKind, type JudexpEvent } from './domain/events';
 import './ui/theme/fonts.css';
 import './ui/theme/tokens.css';
 import './ui/ui.css';
@@ -131,6 +136,8 @@ export default function AppShell({
   const [author, setAuthorName] = useState('');
   const [pin, setPinValue] = useState<string | null>(null);
   const [view, setView] = useState<View>({ name: 'lookup' });
+  const [notSame, setNotSame] = useState<string[]>([]);
+  const [newRestaurant, setNewRestaurant] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [khoLog, setKhoLog] = useState<string[]>([]);
@@ -237,6 +244,7 @@ export default function AppShell({
         const authorName = await getAuthor(prefs);
         setAuthorName(authorName);
         if (chosen) {
+          setNotSame(await getNotSame(chosen.rootUri, prefs));
           const layout = await ensureKhoLayout(deps, chosen.rootUri);
           setDirs(layout);
           await refresh(layout);
@@ -304,6 +312,8 @@ export default function AppShell({
     const choice: KhoChoice = { rootUri: uri, label: khoLabelFromUri(uri) };
     await setKho(choice, prefs);
     setKhoChoice(choice);
+    setNotSame(await getNotSame(uri, prefs));
+    setNewRestaurant(null);
     setAuthorName(await getAuthor(prefs));
     const layout = await ensureKhoLayout(deps, uri);
     setDirs(layout);
@@ -315,8 +325,9 @@ export default function AppShell({
   async function onLookup(target: LookupTarget) {
     if (!kho) return;
     try {
-      const list = remember(await reminders.store.load(), target, latestClock.current(), kho.rootUri);
-      await reminders.store.save(list);
+      const list = await updatePending(reminders.store, (before) =>
+        remember(before, target, latestClock.current(), kho.rootUri),
+      );
       setPending(pendingIn(list, kho.rootUri, latestClock.current()));
       const reminder = list[list.length - 1];
       const { granted } = await reminders.native.permission();
@@ -381,12 +392,65 @@ export default function AppShell({
         setProblem(`Đã ghi lần chấm này vào kho, nhưng chưa đọc lại được kho: ${(err as Error).message}. Nó sẽ hiện khi mở lại app.`);
       }
     }
-    const rest = (await reminders.store.load()).filter(
-      (r) => !(r.id === reminder.id && r.lookedUpAt === reminder.lookedUpAt && r.khoUri === reminder.khoUri),
+    const rest = await updatePending(reminders.store, (list) =>
+      list.filter((r) => !(r.id === reminder.id && r.lookedUpAt === reminder.lookedUpAt && r.khoUri === reminder.khoUri)),
     );
-    await reminders.store.save(rest);
     setPending(pendingIn(rest, reminder.khoUri, latestClock.current()));
     await reminders.native.cancel({ notificationId: reminder.notificationId }).catch(() => {});
+  }
+
+  function ratedBy(event: JudexpEvent): { kind: EntityKind; keys: string[] } | null {
+    if (event.type === 'encounter' && event.entityRef) {
+      return { kind: event.entityRef.kind, keys: [event.entityRef.key] };
+    }
+    if (event.type === 'amend') {
+      const amended = [...state.entities.values()].find((e) =>
+        e.encounters.some((enc) => enc.eventId === event.targetEventId),
+      );
+      return amended ? { kind: amended.kind, keys: [amended.key] } : null;
+    }
+    if (event.type === 'merge' && event.fromKey && event.intoKey) {
+      const keys = [event.fromKey, event.intoKey];
+      return newRestaurant !== null && keys.includes(newRestaurant) ? { kind: 'restaurant', keys } : null;
+    }
+    return null;
+  }
+
+  async function forgetReminderAnsweredBy(event: JudexpEvent) {
+    const rated = ratedBy(event);
+    if (!kho || !rated) return;
+    const ratedKeys = rated.keys.map((key) => survivingKey(state, key));
+    const isAnswered = (r: { khoUri: string; kind: EntityKind; key: string }) =>
+      r.khoUri === kho.rootUri && r.kind === rated.kind && ratedKeys.includes(survivingKey(state, r.key));
+    const isSameMeeting = (a: { lookedUpAt: string }) =>
+      latestClock.current().getTime() - Date.parse(a.lookedUpAt) < SAME_MEETING_MS;
+    try {
+      if (event.type === 'encounter') {
+        for (const tapped of await reminders.store.answers()) {
+          if (isAnswered(tapped) && isSameMeeting(tapped)) await reminders.store.clearAnswer(tapped.answerId);
+        }
+      }
+      let answered: Reminder[] = [];
+      const rest = await updatePending(reminders.store, (list) => {
+        answered = list.filter(isAnswered);
+        return answered.length === 0 ? list : list.filter((r) => !isAnswered(r));
+      });
+      if (answered.length === 0) return;
+      setPending(pendingIn(rest, kho.rootUri, latestClock.current()));
+      for (const r of answered) await reminders.native.cancel({ notificationId: r.notificationId });
+    } catch (err) {
+      deps.log(`could not clear an answered reminder: ${(err as Error).message}`);
+    }
+  }
+
+  async function rememberNotSame(pair: string) {
+    if (!kho) return;
+    setNotSame((pairs) => [...pairs, pair]);
+    try {
+      await addNotSame(kho.rootUri, pair, prefs);
+    } catch (err) {
+      deps.log(`could not keep a "not the same place" answer: ${(err as Error).message}`);
+    }
   }
 
   async function askNotifications() {
@@ -411,6 +475,11 @@ export default function AppShell({
     // From here the rating is in the kho. Whatever fails next must not read
     // as "not written", or the second tap writes the same ride twice.
     setView({ name: 'lookup' });
+    if (event.type === 'encounter') {
+      const ref = event.entityRef;
+      setNewRestaurant(ref?.kind === 'restaurant' && !state.entities.has(ref.key) ? ref.key : null);
+    }
+    await forgetReminderAnsweredBy(event);
     try {
       await refresh(dirs);
       setProblem(null);
@@ -420,6 +489,26 @@ export default function AppShell({
       );
     }
   }
+
+  const asked = newRestaurant === null ? undefined : state.entities.get(newRestaurant);
+  const known = asked && mergeCandidates(state, asked).find((c) => c.sameName && !notSame.includes(pairId(asked.key, c.entity.key)));
+  const mergeQuestion = asked && known && (
+    <MergePrompt
+      candidate={known}
+      asking={displayName(asked)}
+      onConfirm={() =>
+        save({
+          ...newEncounter({ author, device }),
+          type: 'merge',
+          fromKey: asked.key,
+          intoKey: known.entity.key,
+          entityRef: null,
+          verdict: undefined,
+        })
+      }
+      onDismiss={() => rememberNotSame(pairId(asked.key, known.entity.key))}
+    />
+  );
 
   if (!ready) return <BootScreen />;
 
@@ -489,11 +578,12 @@ export default function AppShell({
           onLookup={onLookup}
           reminders={pending}
           onAnswer={answerReminder}
+          question={mergeQuestion}
         />
       )}
 
       {view.name === 'rate' && (
-        <QuickRateSheet author={author} device={device} onSave={save} />
+        <QuickRateSheet author={author} device={device} onSave={save} state={state} />
       )}
 
       {view.name === 'entity' && (
@@ -504,6 +594,8 @@ export default function AppShell({
           author={author}
           device={device}
           onSave={save}
+          notSame={notSame}
+          onNotSame={rememberNotSame}
         />
       )}
 

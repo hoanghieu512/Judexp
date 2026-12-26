@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, dishKey } from './keys';
+import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, bareRestaurantKey, dishKey } from './keys';
 
 describe('normalizePlate', () => {
   it('strips separators and upper-cases', () => {
@@ -148,14 +148,59 @@ describe('normalizeName', () => {
 });
 
 describe('restaurantKey', () => {
-  it('is the normalized name, so the same place keeps one key across visits', () => {
-    expect(restaurantKey('Quán Bún Bò Huế 14')).toBe('bun bo hue 14');
+  it('keeps one key for the same name across visits', () => {
+    expect(restaurantKey('Bún Bò Huế 14')).toBe('bun bo hue 14');
     expect(restaurantKey('  bun bo hue 14  ')).toBe('bun bo hue 14');
+    expect(restaurantKey('Phở Ngon Q.1')).toBe(restaurantKey('Phở Ngon Q1'));
+  });
+
+  it('keeps the generic prefix, so two places that differ only by it stay two', () => {
+    expect(restaurantKey('Quán Ngon')).toBe('quán ngon');
+    expect(restaurantKey('Nhà hàng Ngon')).toBe('nhà hàng ngon');
+    expect(restaurantKey('Tiệm Ngon')).toBe('tiệm ngon');
+    expect(restaurantKey('Cửa hàng Ngon')).toBe('cửa hàng ngon');
+    expect(restaurantKey('Ngon')).toBe('ngon');
+  });
+
+  it('writes the prefix one way, however it was typed', () => {
+    for (const name of ['Quán Mập', 'QUÁN MẬP', 'Quan Map', ' "Quán" Mập', 'Quán Mập'.normalize('NFD')]) {
+      expect(restaurantKey(name), name).toBe('quán map');
+    }
+  });
+
+  it('keeps "Quân" and "Quận" apart from "Quán"', () => {
+    expect(restaurantKey('Quân Mập')).toBe('quan map');
+    expect(restaurantKey('Quận 1 Bistro')).toBe('quan 1 bistro');
+    expect(restaurantKey('Quán 1 Bistro')).toBe('quán 1 bistro');
+  });
+
+  it('is a plain folded name when the generic word is all there is', () => {
+    expect(restaurantKey('Quán')).toBe('quan');
+    expect(restaurantKey(' - ')).toBe('');
+  });
+});
+
+describe('bareRestaurantKey', () => {
+  it('drops the generic prefix a key carries, and nothing else', () => {
+    expect(bareRestaurantKey('quán map')).toBe('map');
+    expect(bareRestaurantKey('nhà hàng ngon')).toBe('ngon');
+    expect(bareRestaurantKey('quan map')).toBe('quan map');
   });
 });
 
 describe('dishKey', () => {
-  it('scopes a dish under its restaurant', () => {
-    expect(dishKey('bun bo hue 14', 'Bún Bò Đặc Biệt')).toBe('bun bo hue 14::bun bo dac biet');
+  it('scopes a dish under the key of its restaurant', () => {
+    expect(dishKey(restaurantKey('Bún Bò Huế 14'), 'Bún Bò Đặc Biệt')).toBe('bun bo hue 14::bun bo dac biet');
+    expect(dishKey(restaurantKey('Quán Ngon'), 'Phở bò')).toBe('quán ngon::pho bo');
+    expect(dishKey(restaurantKey('Quận 1 Bistro'), 'Phở bò')).toBe('quan 1 bistro::pho bo');
+  });
+
+  it('keeps the same dish at two restaurants apart', () => {
+    expect(dishKey(restaurantKey('Phở Hòa'), 'Phở bò')).not.toBe(dishKey(restaurantKey('Phở 24'), 'Phở bò'));
+  });
+
+  it('is empty until both the restaurant and the dish are known', () => {
+    expect(dishKey('', 'Phở bò')).toBe('');
+    expect(dishKey('pho hoa', ' ')).toBe('');
   });
 });

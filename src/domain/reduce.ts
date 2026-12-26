@@ -7,6 +7,8 @@
  * undoing a merge nothing more special than dropping one event.
  */
 
+import { displayName } from './displayName';
+import { DISH_SEPARATOR, restaurantOfDish } from './keys';
 import type { EntityKind, EventContext, JudexpEvent, Verdict } from './events';
 
 export interface Encounter {
@@ -24,6 +26,7 @@ export interface Entity {
   kind: EntityKind;
   /** Every name this entity has ever been seen under, oldest first. */
   labels: string[];
+  restaurantLabel?: string;
   firstSeen: string;
   lastSeen: string;
   encounters: Encounter[];
@@ -43,6 +46,12 @@ export interface State {
 export function instant(iso: string): number {
   const t = Date.parse(iso);
   return Number.isNaN(t) ? 0 : t;
+}
+
+export function survivingKey(state: State, key: string): string {
+  const survivor = (k: string) => state.entities.get(k)?.mergedInto ?? k;
+  const restaurant = restaurantOfDish(key);
+  return survivor(restaurant === '' ? key : survivor(restaurant) + key.slice(restaurant.length));
 }
 
 export function emptyState(): State {
@@ -73,7 +82,9 @@ function encounterOf(e: JudexpEvent): Encounter {
   };
 }
 
-function touchEntity(entity: Entity, e: JudexpEvent, label?: string): void {
+function touchEntity(entity: Entity, e: JudexpEvent): void {
+  const { label, restaurantLabel } = e.entityRef ?? {};
+  entity.restaurantLabel ??= restaurantLabel;
   if (label && !entity.labels.includes(label)) entity.labels.push(label);
   if (instant(e.createdAt) < instant(entity.firstSeen)) entity.firstSeen = e.createdAt;
   if (instant(e.createdAt) > instant(entity.lastSeen)) entity.lastSeen = e.createdAt;
@@ -128,11 +139,21 @@ export function applyEvents(state: State, events: JudexpEvent[]): State {
 
   // Pass 1: where every merged key ends up, following chains.
   const mergedInto = new Map<string, string>();
+  const leadsTo = (key: string, target: string): boolean => {
+    let current: string | undefined = key;
+    for (let hops = 0; current !== undefined && hops <= mergedInto.size; hops += 1) {
+      if (current === target) return true;
+      current = mergedInto.get(current);
+    }
+    return false;
+  };
+  const merges: { e: JudexpEvent; fromKey: string }[] = [];
   for (const e of live) {
-    if (e.type !== 'merge' || !e.fromKey || !e.intoKey || e.fromKey === e.intoKey) continue;
+    if (e.type !== 'merge' || !e.fromKey || !e.intoKey || leadsTo(e.intoKey, e.fromKey)) continue;
     mergedInto.set(e.fromKey, e.intoKey);
+    merges.push({ e, fromKey: e.fromKey });
   }
-  const resolve = (key: string): string => {
+  const follow = (key: string): string => {
     let current = key;
     for (let hops = 0; hops < 16; hops += 1) {
       const next = mergedInto.get(current);
@@ -140,6 +161,11 @@ export function applyEvents(state: State, events: JudexpEvent[]): State {
       current = next;
     }
     return current;
+  };
+  const resolve = (key: string): string => {
+    const at = key.indexOf(DISH_SEPARATOR);
+    if (at < 0) return follow(key);
+    return follow(follow(key.slice(0, at)) + key.slice(at));
   };
 
   const next: State = { events: ordered, entities: new Map(), pending: new Map() };
@@ -153,7 +179,7 @@ export function applyEvents(state: State, events: JudexpEvent[]): State {
       continue;
     }
     const entity = entityAt(next.entities, resolve(e.entityRef.key), e.entityRef.kind, e);
-    touchEntity(entity, e, e.entityRef.label);
+    touchEntity(entity, e);
     entity.encounters.push(enc);
   }
 
@@ -164,7 +190,7 @@ export function applyEvents(state: State, events: JudexpEvent[]): State {
     if (!enc) continue;
     next.pending.delete(e.targetEventId);
     const entity = entityAt(next.entities, resolve(e.entityRef.key), e.entityRef.kind, e);
-    touchEntity(entity, e, e.entityRef.label);
+    touchEntity(entity, e);
     entity.encounters.push(enc);
   }
 
@@ -179,14 +205,19 @@ export function applyEvents(state: State, events: JudexpEvent[]): State {
   }
 
   // Pass 5: keep every merged-away key reachable, pointing at its survivor.
-  for (const e of live) {
-    if (e.type !== 'merge' || !e.fromKey || !e.intoKey || e.fromKey === e.intoKey) continue;
-    const target = next.entities.get(resolve(e.fromKey));
-    const stub = entityAt(next.entities, e.fromKey, target?.kind ?? 'restaurant', e);
-    stub.mergedInto = resolve(e.fromKey);
+  for (const { e, fromKey } of merges) {
+    const target = next.entities.get(resolve(fromKey));
+    const stub = entityAt(next.entities, fromKey, target?.kind ?? 'restaurant', e);
+    stub.mergedInto = resolve(fromKey);
     if (target && target !== stub) {
       if (instant(stub.firstSeen) < instant(target.firstSeen)) target.firstSeen = stub.firstSeen;
     }
+  }
+
+  for (const entity of next.entities.values()) {
+    if (entity.kind !== 'dish') continue;
+    const restaurant = next.entities.get(restaurantOfDish(entity.key));
+    if (restaurant && restaurant.labels.length > 0) entity.restaurantLabel = displayName(restaurant);
   }
 
   // Encounters are kept oldest first, the order the rest of the app expects.

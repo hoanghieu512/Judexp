@@ -288,3 +288,48 @@ describe('LookupPage, Chờ chấm', () => {
     expect(screen.getByRole('heading', { name: 'Chờ chấm' })).toBeInTheDocument();
   });
 });
+
+describe('LookupPage, names that are only similar', () => {
+  const place = (key: string, label: string) => met('restaurant', key, 'good', { entityRef: { kind: 'restaurant', key, label } });
+
+  it('answers "chưa ghé" and shows the similar place apart', () => {
+    typeQuery(stateWith(place('pho ngon q1', 'Phở Ngon Q1')), 'Phở Ngon Q10');
+    expect(screen.getByTestId('no-match')).toHaveTextContent('Chưa ghé chỗ này');
+    expect(within(screen.getByTestId('near-names')).getByTestId('entity-pho ngon q1')).toBeInTheDocument();
+    expect(screen.queryByTestId('empty-art')).not.toBeInTheDocument();
+  });
+
+  it('keeps the similar place under the one that was typed', () => {
+    typeQuery(stateWith(place('quan map', 'Quân Mập'), place('quán map', 'Quán Mập')), 'Quán Mập');
+    expect(screen.queryByTestId('no-match')).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^entity-qu.n map$/).map((e) => e.dataset.testid)).toEqual(['entity-quán map', 'entity-quan map']);
+    expect(within(screen.getByTestId('near-names')).getByTestId('entity-quan map')).toBeInTheDocument();
+  });
+
+  it('says where a dish was eaten', () => {
+    const entityRef = { kind: 'dish' as const, key: 'pho hoa::pho bo', label: 'Phở bò', restaurantLabel: 'Phở Hòa' };
+    typeQuery(stateWith(met('dish', entityRef.key, 'good', { entityRef })), 'phở bò');
+    expect(screen.getByTestId('entity-pho hoa::pho bo')).toHaveTextContent('ở Phở Hòa');
+  });
+});
+
+describe('LookupPage, the dishes of a restaurant', () => {
+  const entityRef = { kind: 'dish' as const, key: 'quán ngon::pho bo', label: 'Phở bò', restaurantLabel: 'Quán Ngon' };
+  const dish = met('dish', entityRef.key, 'good', { entityRef });
+
+  it('lists them apart, under the restaurant itself', () => {
+    const place = met('restaurant', 'quán ngon', 'bad', { entityRef: { kind: 'restaurant', key: 'quán ngon', label: 'Quán Ngon' } });
+    typeQuery(stateWith(dish, place), 'Quán Ngon');
+    const dishes = screen.getByTestId('dishes');
+    expect(within(dishes).getByTestId('entity-quán ngon::pho bo')).toBeInTheDocument();
+    expect(within(dishes).queryByTestId('entity-quán ngon')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('no-match')).not.toBeInTheDocument();
+  });
+
+  it('says the restaurant was never rated when only a dish there was', () => {
+    typeQuery(stateWith(dish), 'Quán Ngon');
+    expect(screen.getByTestId('no-match')).toHaveTextContent('Chưa chấm quán này.');
+    expect(screen.getByTestId('dishes')).toBeInTheDocument();
+    expect(screen.queryByTestId('empty-art')).not.toBeInTheDocument();
+  });
+});

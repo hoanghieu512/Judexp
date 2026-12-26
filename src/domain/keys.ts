@@ -6,8 +6,15 @@
  * the many ways the same entity gets written down.
  */
 
-/** Generic shop words that carry no identity, stripped only at the start. */
-const GENERIC_PREFIXES = ['nha hang', 'cua hang', 'quan', 'tiem'];
+/** Generic shop words, recognised only at the start, and the one way a key writes each. */
+const GENERIC_PREFIXES: Record<string, string> = {
+  'nha hang': 'nhà hàng',
+  'cua hang': 'cửa hàng',
+  quan: 'quán',
+  tiem: 'tiệm',
+};
+
+export const DISH_SEPARATOR = '::';
 
 const STROKED_D_OR_ETH = /[đĐðÐ]/g;
 const PLATE_TEXT = /^[0-9a-zA-ZđĐðÐ\s.\-]+$/;
@@ -80,35 +87,64 @@ export function hasVietnameseMarks(raw: string): boolean {
   return VIETNAMESE_MARKS.test(raw.normalize('NFD'));
 }
 
-/** Strip one leading generic prefix ("quan", "nha hang"...) from a folded name. */
-function stripGenericPrefix(folded: string): string {
-  for (const prefix of GENERIC_PREFIXES) {
-    if (folded.startsWith(prefix + ' ')) return folded.slice(prefix.length + 1);
-  }
-  return folded;
-}
-
-/**
- * Name key: the folded name without its leading generic prefix. Keys live in
- * the kho for good, so any change here or in `foldName` splits entities
- * already written.
- */
-export function normalizeName(raw: string): string {
+function splitName(raw: string): { prefix: string; bare: string } {
   const folded = foldName(raw);
-  return WRITTEN_GENERIC_PREFIX.test(raw.normalize('NFC')) ? stripGenericPrefix(folded) : folded;
+  if (WRITTEN_GENERIC_PREFIX.test(raw.normalize('NFC'))) {
+    for (const [plain, written] of Object.entries(GENERIC_PREFIXES)) {
+      if (folded.startsWith(plain + ' ')) return { prefix: written, bare: folded.slice(plain.length + 1) };
+    }
+  }
+  return { prefix: '', bare: folded };
+}
+
+/** The folded name without its leading generic prefix, for search and for comparing names. */
+export function normalizeName(raw: string): string {
+  return splitName(raw).bare;
+}
+
+export interface FirstWord {
+  generic: string;
+  looksGeneric: boolean;
+}
+
+export function firstWord(raw: string): FirstWord {
+  const folded = foldName(raw);
+  const plain = Object.keys(GENERIC_PREFIXES).find((p) => folded === p || folded.startsWith(p + ' '));
+  if (plain === undefined) return { generic: '', looksGeneric: false };
+  if (!WRITTEN_GENERIC_PREFIX.test(raw.normalize('NFC'))) return { generic: '', looksGeneric: true };
+  return { generic: GENERIC_PREFIXES[plain], looksGeneric: false };
+}
+
+export function firstWordOfKey(key: string): FirstWord {
+  const generic = Object.values(GENERIC_PREFIXES).find((written) => key.startsWith(written + ' ')) ?? '';
+  return { generic, looksGeneric: generic === '' && firstWord(key).generic !== '' };
 }
 
 /**
- * Restaurant key is the normalized name alone. Coordinates stay out of the
+ * Restaurant key is the folded name, its generic prefix kept and written with
+ * marks: "Quán Ngon" and "Nhà hàng Ngon" may be two places, and "Quân Mập"
+ * is not "Quán Mập". Keys live in the kho for good, so any change here or in
+ * `foldName` splits entities already written. Coordinates stay out of the
  * key on purpose: GPS reads differently on every visit, so a key holding it
  * would turn one place into a new entity each time. Coordinates are used to
  * *suggest* a merge instead.
  */
 export function restaurantKey(name: string): string {
-  return normalizeName(name);
+  const { prefix, bare } = splitName(name);
+  return prefix === '' ? bare : `${prefix} ${bare}`;
+}
+
+export function bareRestaurantKey(key: string): string {
+  const prefix = Object.values(GENERIC_PREFIXES).find((written) => key.startsWith(written + ' '));
+  return prefix === undefined ? key : key.slice(prefix.length + 1);
+}
+
+export function restaurantOfDish(key: string): string {
+  return key.slice(0, Math.max(0, key.indexOf(DISH_SEPARATOR)));
 }
 
 /** A dish does not exist apart from its restaurant, so its key carries it. */
-export function dishKey(restaurant: string, dish: string): string {
-  return `${normalizeName(restaurant)}::${normalizeName(dish)}`;
+export function dishKey(keyOfRestaurant: string, dish: string): string {
+  const name = foldName(dish);
+  return keyOfRestaurant === '' || name === '' ? '' : `${keyOfRestaurant}${DISH_SEPARATOR}${name}`;
 }

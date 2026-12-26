@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { entityColor } from '../domain/color';
 import { COLOR_LABELS, COLOR_MARKS } from './EntityRow';
-import { mergeCandidates } from '../domain/merge';
+import { mergeCandidates, pairId } from '../domain/merge';
 import { newEncounter, type JudexpEvent, type Verdict } from '../domain/events';
 import { instant, type State } from '../domain/reduce';
 import MergePrompt from './MergePrompt';
@@ -12,6 +12,8 @@ import './ui.css';
 
 const VERDICT_MARKS: Record<string, string> = { good: '✔', ok: '–', bad: '✕', grey: '?' };
 
+const NO_PAIRS: string[] = [];
+
 /** Everything known about one entity, newest first. */
 export default function EntityPage({
   state,
@@ -20,6 +22,8 @@ export default function EntityPage({
   author,
   device,
   onSave,
+  notSame = NO_PAIRS,
+  onNotSame = () => {},
 }: {
   state: State;
   entityKey: string;
@@ -27,14 +31,15 @@ export default function EntityPage({
   author: string;
   device: string;
   onSave: (event: JudexpEvent) => void;
+  notSame?: string[];
+  onNotSame?: (pair: string) => void;
 }) {
   const entity = state.entities.get(entityKey);
-  const [dismissed, setDismissed] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
 
   const candidates = useMemo(
-    () => (entity ? mergeCandidates(state, entity).filter((c) => !dismissed.includes(c.entity.key)) : []),
-    [state, entity, dismissed],
+    () => (entity ? mergeCandidates(state, entity).filter((c) => !notSame.includes(pairId(entity.key, c.entity.key))) : []),
+    [state, entity, notSame],
   );
 
   if (!entity) return <p className="jx-empty">Không còn hồ sơ này.</p>;
@@ -102,7 +107,7 @@ export default function EntityPage({
           key={candidate.entity.key}
           candidate={candidate}
           onConfirm={() => confirmMerge(candidate.entity.key)}
-          onDismiss={() => setDismissed([...dismissed, candidate.entity.key])}
+          onDismiss={() => onNotSame(pairId(entityKey, candidate.entity.key))}
         />
       ))}
 

@@ -185,21 +185,21 @@ Tên tài xế chỉ là nhãn: app đặt xe đổi tên hiển thị, và mộ
 
 ### `restaurant`
 
-Không có khóa sạch. Khóa là tên chuẩn hóa cộng toạ độ nếu có. Chuẩn hóa tên: NFD rồi bỏ dấu, lowercase, gộp khoảng trắng, bỏ các tiền tố chung chung `quán`, `tiệm`, `nhà hàng`, `cửa hàng` (chỉ bỏ ở đầu chuỗi, và chỉ các từ trong danh sách này, để không làm sai nghĩa tên riêng).
+Không có khóa sạch. Khóa là tên chuẩn hóa: NFD rồi bỏ dấu, lowercase, dấu câu thành ngắt từ, gộp khoảng trắng. Toạ độ không nằm trong khóa, chỉ dùng để gợi ý gộp. Tiền tố chung chung `quán`, `tiệm`, `nhà hàng`, `cửa hàng` ở đầu tên **được giữ và ghi có dấu**: "Quán Ngon" là `quán ngon`, "Nhà hàng Ngon" là `nhà hàng ngon`, "Ngon" là `ngon` (đổi ngày 2026-12-26, trước đó tiền tố bị bỏ nên hai quán này tự gộp, trái D9). Tìm kiếm và so tên để gợi ý gộp vẫn bỏ qua tiền tố.
 
-Ba luật thêm ngày 2026-12-26, trước event quán đầu tiên: `Đ` và chữ eth `Ð` đều thành `d`; một chữ cái đứng riêng nối liền với số ngay sau nó, nên "Q.1", "Q 1" và "Q1" là một ("Phở 24" giữ nguyên hai từ); tiền tố chung chung chỉ bị bỏ khi viết đúng dấu hoặc không dấu, nên "Quận 1 Bistro", "Quân Mập" và "Nhà Hằng Bistro" giữ khóa `quan 1 bistro`, `quan map`, `nha hang bistro`, còn "Quán Mập" và "Quan Map" đều là `map`. Đánh đổi: tên không dấu thì không phân biệt được, vẫn bỏ tiền tố; OCR đọc sai dấu ("Quàn") thì giữ nguyên, thành quán khác.
+Ba luật thêm ngày 2026-12-26, trước event quán đầu tiên: `Đ` và chữ eth `Ð` đều thành `d`; một chữ cái đứng riêng nối liền với số ngay sau nó, nên "Q.1", "Q 1" và "Q1" là một ("Phở 24" giữ nguyên hai từ); chữ đầu chỉ được coi là tiền tố khi viết đúng dấu hoặc không dấu, nên "Quận 1 Bistro", "Quân Mập" là `quan 1 bistro`, `quan map`, còn "Quán Mập" và "Quan Map" đều là `quán map`. Đánh đổi: tên không dấu thì không phân biệt được; OCR đọc sai dấu ("Quàn") thành quán khác.
 
-Hai thực thể cách nhau **dưới 150m** mà tên gần giống thì app **hỏi** "có phải quán này không". Không tự gộp (D9). Đồng ý thì ghi event `merge`.
+Hai thực thể cách nhau **dưới 150m** mà tên gần giống thì app **hỏi** "có phải quán này không". Không tự gộp (D9). Đồng ý thì ghi event `merge`. Vừa lưu một quán mới mà tên giống hẳn một quán đã có, chỉ khác tiền tố, thì hỏi ngay ở màn Tra cứu; tên chỉ gần giống thì hỏi trong hồ sơ. Đồng ý ngay sau khi lưu thì quán mới vào quán cũ. Trả lời "Không phải" được nhớ theo từng kho trên từng máy, không ghi vào kho. Tên hiện ra là tên của khóa còn lại: tên có dấu đầu tiên từng ghi dưới khóa đó.
 
 GPS trong hẻm hoặc trong nhà lệch được 50 tới 100m, nên toạ độ luôn lưu kèm `accuracy`, và **`accuracy` trên 100m thì không được dùng để gợi ý gộp**: lúc đó chỉ so tên.
 
 ### `dish`
 
-Khóa là khóa quán cộng tên món chuẩn hóa. Món không tồn tại độc lập khỏi quán.
+Khóa là khóa quán cộng tên món chuẩn hóa. Món không tồn tại độc lập khỏi quán. Chấm món vì vậy phải có quán: event mang thêm `entityRef.restaurantLabel` để màn hình ghi được món ăn ở đâu. Event ghi đúng tên quán đã gõ; gộp hai quán thì món đi theo quán còn lại lúc đọc, nên gỡ gộp là món về chỗ cũ. Gõ tên quán chỉ khác một quán đã có ở tiền tố thì phải chọn quán đó hay quán khác mới lưu được.
 
 ### `place`
 
-Khóa là uuid app sinh (đây là thứ huynh ghi tay), kèm địa chỉ và toạ độ.
+Khóa là uuid app sinh (đây là thứ huynh ghi tay), kèm địa chỉ và toạ độ. Gõ trùng tên một địa điểm đã có thì app hỏi chấm tiếp vào đó hay là nơi khác, chưa chọn thì chưa lưu được.
 
 ## 7. Index phái sinh
 
@@ -244,7 +244,11 @@ Quy tắc này là hàm thuần, có test bảng ca.
 
 **Tên:** bỏ dấu, lowercase, dấu câu thành ngắt từ, rồi so **theo từ**, chữ cuối luôn được coi là đang gõ dở. Thứ tự ưu tiên: khớp đúng cả tên, nguyên từ ở đầu tên, nguyên từ ở giữa, phần đầu một từ ở đầu tên, phần đầu một từ ở giữa, mảnh giữa một từ (từ 4 ký tự), cuối cùng là trigram cho lỗi gõ. Nguyên từ xếp trên phần đầu từ, nên "pho" ra "Phở 24" trước "Phòng trà". Mỗi tên được so hai dạng, bỏ tiền tố chung chung và nguyên văn, nên gõ dở "quán b" vẫn ra "Quán Ba Ghi". Bằng điểm thì lần gặp gần nhất đứng trước.
 
-Khóa nằm vĩnh viễn trong kho nên không đổi được nếu không có migration, còn tìm kiếm thì đổi thoải mái. Từ ngày 2026-12-26 cả hai dùng chung một phép gấp chữ (`foldName`), nên đổi `foldName` là đổi khóa; tìm kiếm cần luật riêng thì gấp thêm ở `src/search/fuzzy.ts`. Tìm kiếm chạy trong bộ nhớ (§7), không qua FTS5; dạng tìm của mọi tên dựng một lần cho mỗi lần index đổi. (Cập nhật 2026-10-18.)
+**Tên chỉ gần giống** hiện dưới tiêu đề riêng "Tên gần giống, có thể là chỗ khác", không đứng làm câu trả lời, giống cách biển số đang làm: khớp bằng trigram, số cuối khác ("Q1" và "Q10"), cùng chữ khác dấu ("Quán" và "Quận"), cùng tên khác tiền tố ("Quán Ngon" và "Nhà hàng Ngon"), hoặc gõ có tiền tố mà tên kia không có (gõ "Quán Ngon", kho có "Ngon"; chiều ngược lại vẫn là câu trả lời, vì ai cũng gõ tắt "ba ghi"). Chữ đầu được so cả khi mới khớp một phần tên: "Quân Mập" không phải là đầu của "Quán Mập Gò Vấp".
+
+**Món tra theo tên quán** hiện dưới tiêu đề "Món ở quán này", không trả lời thay cho quán và không nhận nhắc của quán. Quán chưa chấm mà đã có món thì ghi "Chưa chấm quán này".
+
+Khóa nằm vĩnh viễn trong kho nên không đổi được nếu không có migration, còn tìm kiếm thì đổi thoải mái. Từ ngày 2026-12-26 cả hai dùng chung một phép gấp chữ (`foldName`), nên đổi `foldName` hay `restaurantKey` là đổi khóa; tìm kiếm cần luật riêng thì gấp thêm ở `src/search/fuzzy.ts`. Tìm kiếm chạy trong bộ nhớ (§7), không qua FTS5; dạng tìm của mọi tên dựng một lần cho mỗi lần index đổi. (Cập nhật 2026-10-18.)
 
 Toàn bộ khớp mờ chạy trên index ở máy, nên **mất mạng, Atomman tắt, đi tỉnh, vẫn tra được**.
 
@@ -289,7 +293,8 @@ Nguyên tắc xuyên suốt: **chấm điểm và nhận dạng là hai việc r
 - Mỗi lần tra cứu **rõ đối tượng** sinh một **nhắc chờ**, hẹn **90 phút** sau. Một lần tra kết thúc khi ô tìm đứng yên 2,5 giây hoặc khi chạm vào một kết quả. Rõ đối tượng nghĩa là một trong ba ca sau (chốt ngày 2026-10-18); ngoài ra không nhắc, vì nhắc đoán mò sẽ hỏi nhầm chuyến:
   - Đúng một kết quả khớp hoàn toàn (biển trùng sau chuẩn hóa và gấp ký tự dễ lẫn, hoặc tên trùng nguyên), và **không kết quả nào khác bắt đầu bằng nguyên câu tra**. Gõ đủ `59H123456` khi kho có cả `59H123457` vẫn là `59H123456`. Nhưng "pho" khi có "Phở 24" thì có thể đang gõ dở, nên không nhắc.
   - Gõ đủ một biển số mà không khớp hoàn toàn biển nào và không là phần đầu của biển nào: đó là **tài xế mới**, kể cả khi kho có một biển lệch một ký tự. Lệch một ký tự là xe khác, ghi vào xe cũ là ghi nhầm vĩnh viễn.
-  - Ngoài hai ca trên, tìm ra đúng một thực thể.
+  - Ngoài hai ca trên, tìm ra đúng một thực thể, và tên của nó không chỉ **gần giống** (§8): tra "Phở Ngon Q10" không được nhắc "Phở Ngon Q1". Chạm mở quán gần giống thì vẫn nhắc quán đó.
+- Chấm nhanh hoặc sửa điểm một thực thể thì nhắc đang chờ của nó tự tắt, để một chuyến không bị ghi hai lần. Câu trả lời vừa chạm trên thông báo mà chưa vào kho cũng bị bỏ nếu lần tra cách chưa tới 12 giờ; cũ hơn thì vẫn ghi, vì đó là chuyến khác. Gộp quán vừa chấm vào quán đã có thì tắt nhắc của cả hai.
 - Thông báo hiện ba nút **tốt, ổn, xấu**: Android chỉ vẽ ba nút đầu của một thông báo (đã thử trên UBS1 và dGen1 ngày 2026-10-18). Chạm một nút là xong, **không mở app**: câu trả lời vào hàng chờ trong vùng dữ liệu riêng của app, và thành event `encounter` (`source.kind: reminder`) trong kho ở lần mở app kế tiếp.
 - **Không đi** nằm trong hộp Chờ chấm. Vuốt bỏ hay kệ thông báo cũng chỉ ẩn nó, nhắc vẫn chờ trong hộp. Chọn không đi thì **không ghi gì vào kho**, chỉ tắt nhắc. Chuyến không xảy ra thì không có ký ức nào để lưu.
 - Nhắc chờ quá **48 giờ** không trả lời thì tự bỏ, vì sau đó huynh cũng không còn nhớ để chấm cho đúng.
@@ -444,6 +449,7 @@ M0.5 đã xong ở `v0.1.0`. Phần sinh ảnh đã làm qua moodboard ngày 202
 | Đồng hồ hai máy lệch | Index sắp theo `createdAt` trong nội dung, không theo tên file. `amend` trỏ `eventId` nên không phụ thuộc thứ tự tới. |
 | File `.sync-conflict-*` vẫn lọt | Index bỏ qua và ghi log. |
 | Gộp thực thể sai | `tombstone` lên chính event `merge` đó. Không cần loại event mới. |
+| Hai máy gộp cùng một cặp theo hai chiều | Lần gộp sau, vì khép thành vòng, bị bỏ qua lúc đọc: còn đúng một quán. |
 | Atomman tắt nhiều ngày | Ảnh trong `inbox/` nằm lại trên máy tới khi Atomman nhận được, vì Syncthing là đồng bộ hai chiều chứ không phải đẩy rồi quên. Ở mức 300KB một ảnh thì chấp nhận được, và badge "N ảnh chờ đọc" cho huynh biết đang tồn bao nhiêu. |
 | Tra cứu nhưng không đi | Nút "không đi" trên thông báo: không ghi gì vào kho, chỉ tắt nhắc. |
 | Nhắc bị bỏ qua | Quá 48 giờ thì tự bỏ. Hộp Chờ chấm vẫn giữ ảnh và dòng chưa chấm. |

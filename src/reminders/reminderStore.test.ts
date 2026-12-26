@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Directory, Encoding, type FileInfo } from '@capacitor/filesystem';
-import { fileReminderStore, type ReminderAnswer, type ReminderFs } from './reminderStore';
-import type { Reminder } from '../domain/reminders';
+import { fileReminderStore, updatePending, type ReminderAnswer, type ReminderFs } from './reminderStore';
+import { reminderFor, type Reminder } from '../domain/reminders';
 
 /** App-private storage in memory, recording how every call was made. */
 function fakeFs(seed: Record<string, string> = {}) {
@@ -118,5 +118,37 @@ describe('fileReminderStore', () => {
     await store.clearAnswer('a1');
     expect(calls.every((c) => c.directory === Directory.Data)).toBe(true);
     expect(calls.filter((c) => c.op === 'read' || c.op === 'write').every((c) => c.encoding === Encoding.UTF8)).toBe(true);
+  });
+});
+
+describe('updatePending', () => {
+  it('runs one change at a time, so neither undoes the other', async () => {
+    let saved: Reminder[] = [];
+    const store = {
+      load: async () => saved,
+      save: async (list: Reminder[]) => {
+        await Promise.resolve();
+        saved = list;
+      },
+      answers: async () => [],
+      clearAnswer: async () => {},
+    };
+    const now = new Date('2026-10-16T12:00:00Z');
+    const reminder = (key: string) => reminderFor({ kind: 'driver', key, label: key }, now, 'content://kho');
+    await store.save([reminder('A')]);
+    await Promise.all([
+      updatePending(store, (list) => [...list, reminder('B')]),
+      updatePending(store, (list) => list.filter((r) => r.key !== 'A')),
+    ]);
+    expect(saved.map((r) => r.key)).toEqual(['B']);
+  });
+
+  it('goes on after a change that failed', async () => {
+    const store = { load: async () => [], save: async () => {}, answers: async () => [], clearAnswer: async () => {} };
+    const failed = updatePending(store, () => {
+      throw new Error('broken');
+    });
+    await expect(failed).rejects.toThrow('broken');
+    await expect(updatePending(store, (list) => list)).resolves.toEqual([]);
   });
 });

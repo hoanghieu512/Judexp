@@ -10,7 +10,7 @@
 
 import { newEncounter, type JudexpEvent } from '../domain/events';
 import { eventIdForLookup } from '../domain/reminders';
-import type { ReminderAnswer, ReminderStore } from './reminderStore';
+import { updatePending, type ReminderAnswer, type ReminderStore } from './reminderStore';
 
 export interface Identity {
   author: string;
@@ -70,11 +70,12 @@ export async function settleAnswers(
     }
     await store.clearAnswer(answer.answerId);
     // Only the reminder this answer was for: a newer lookup of the same entity stays.
-    const pending = await store.load();
-    const rest = pending.filter(
-      (r) => !(r.id === answer.reminderId && r.lookedUpAt === answer.lookedUpAt && r.khoUri === answer.khoUri),
-    );
-    if (rest.length !== pending.length) await store.save(rest);
+    await updatePending(store, (pending) => {
+      const rest = pending.filter(
+        (r) => !(r.id === answer.reminderId && r.lookedUpAt === answer.lookedUpAt && r.khoUri === answer.khoUri),
+      );
+      return rest.length === pending.length ? pending : rest;
+    });
   }
   return { written, kept };
 }

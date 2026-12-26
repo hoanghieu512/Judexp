@@ -8,6 +8,7 @@
 
 import type { Geo } from './events';
 import type { Entity, State } from './reduce';
+import { displayName } from './displayName';
 import { normalizeName, separateLetterFromNumber } from './keys';
 
 /** Above this, a position is too vague to argue about 150m. */
@@ -21,6 +22,7 @@ export interface MergeCandidate {
   entity: Entity;
   /** 'nearby' means names and positions agree; 'name-only' means no usable position. */
   basis: 'nearby' | 'name-only';
+  sameName: boolean;
 }
 
 function trigrams(value: string): Set<string> {
@@ -76,7 +78,11 @@ function usablePosition(entity: Entity): Geo | null {
 }
 
 function comparableName(entity: Entity): string {
-  return separateLetterFromNumber(normalizeName(entity.labels[entity.labels.length - 1] ?? entity.key));
+  return separateLetterFromNumber(normalizeName(displayName(entity)));
+}
+
+export function pairId(a: string, b: string): string {
+  return JSON.stringify([a, b].sort());
 }
 
 export function mergeCandidates(state: State, entity: Entity): MergeCandidate[] {
@@ -98,17 +104,18 @@ export function mergeCandidates(state: State, entity: Entity): MergeCandidate[] 
     const otherName = comparableName(other);
     if (nameSimilarity(myName, otherName) < SIMILAR_NAME) continue;
 
+    const sameName = myName === otherName;
     const otherPosition = usablePosition(other);
     if (myPosition && otherPosition) {
       if (distanceMeters(myPosition, otherPosition) <= SAME_PLACE_M) {
-        found.push({ entity: other, basis: 'nearby' });
+        found.push({ entity: other, basis: 'nearby', sameName });
       }
       continue;
     }
     // No usable position on at least one side: the spec says compare names
     // alone, and the prompt must say the position is unknown.
-    found.push({ entity: other, basis: 'name-only' });
+    found.push({ entity: other, basis: 'name-only', sameName });
   }
 
-  return found;
+  return found.sort((a, b) => Number(b.sameName) - Number(a.sameName));
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import EntityPage from './EntityPage';
+import { pairId } from '../domain/merge';
 import { applyEvents, emptyState, type State } from '../domain/reduce';
 import type { Geo, JudexpEvent, Verdict } from '../domain/events';
 
@@ -156,5 +157,26 @@ describe('EntityPage, correcting what is already written', () => {
   it('does not offer to undo a merge on an entity that was never merged', () => {
     show(stateWith(met('bun bo hue 14', 'Bún Bò Huế 14', 'good')), 'bun bo hue 14');
     expect(screen.queryByRole('button', { name: /gỡ gộp/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('EntityPage, "Không phải"', () => {
+  const state = stateWith(met('bun bo hue 14', 'Bún Bò Huế 14', 'good'), met('bun bo 14', 'Bún Bò 14', 'good'));
+  const page = (notSame: string[], onNotSame = vi.fn()) => {
+    render(
+      <EntityPage state={state} entityKey="bun bo hue 14" now={NOW} author="huynh" device="zflip4" onSave={vi.fn()} notSame={notSame} onNotSame={onNotSame} />,
+    );
+    return onNotSame;
+  };
+
+  it('reports the pair, so the answer can be kept', () => {
+    const onNotSame = page([]);
+    fireEvent.click(screen.getByRole('button', { name: /không phải/i }));
+    expect(onNotSame).toHaveBeenCalledWith(pairId('bun bo 14', 'bun bo hue 14'));
+  });
+
+  it('does not ask again about a pair already answered', () => {
+    page([pairId('bun bo 14', 'bun bo hue 14')]);
+    expect(screen.queryByText(/có phải cùng một quán/i)).not.toBeInTheDocument();
   });
 });

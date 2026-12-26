@@ -104,3 +104,19 @@ describe('parseEvent, shapes that are valid JSON but not a valid event', () => {
     expect(e).not.toBeNull();
   });
 });
+
+describe('parseEvent, the restaurant of a dish', () => {
+  const file = (restaurantLabel: unknown) =>
+    JSON.stringify({
+      schemaVersion: 1,
+      eventId: 'dish-1',
+      type: 'encounter',
+      createdAt: '2026-10-16T12:00:00Z',
+      entityRef: { kind: 'dish', key: 'pho hoa::pho bo', label: 'Phở bò', restaurantLabel },
+    });
+
+  it('keeps a restaurant name and rejects one that is not text', () => {
+    expect(parseEvent(file('Phở Hòa'))?.entityRef?.restaurantLabel).toBe('Phở Hòa');
+    expect(parseEvent(file(7))).toBeNull();
+  });
+});

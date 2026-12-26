@@ -28,8 +28,11 @@ export default function DecisionCard({
   onOpen?: (key: string) => void;
 }) {
   const wholePlate = looksLikeFullPlate(query);
-  const answers = wholePlate ? hits.filter((hit) => hit.match === 'exact') : hits;
-  const near = wholePlate ? hits.filter((hit) => hit.match !== 'exact') : [];
+  const isAnswer = (hit: SearchHit) => (wholePlate ? hit.match === 'exact' : !hit.similar && !hit.dishOf);
+  const answers = hits.filter(isAnswer);
+  const dishes = wholePlate ? [] : hits.filter((hit) => hit.dishOf);
+  const near = hits.filter((hit) => !isAnswer(hit) && !dishes.includes(hit));
+  const nothingToRecall = looksLikePlate(query) ? 'Chưa gặp người này.' : 'Chưa ghé chỗ này.';
 
   const row = ({ entity }: SearchHit) => <EntityRow key={entity.key} entity={entity} now={now} onOpen={onOpen} />;
 
@@ -40,22 +43,30 @@ export default function DecisionCard({
       ) : (
         <p className="jx-empty" data-testid="no-match">
           {/* A plate is a driver, anything else is somewhere to eat or go. */}
-          {looksLikePlate(query) ? 'Chưa gặp người này.' : 'Chưa ghé chỗ này.'} Không có gì để nhớ lại.
+          {dishes.length > 0 ? 'Chưa chấm quán này.' : `${nothingToRecall} Không có gì để nhớ lại.`}
         </p>
       )}
       {/* Under the answer, never above it: the keyboard is up while huynh
           reads (W16). Only when nothing comes close, or it would sit between
           the answer and the near plates. */}
-      {answers.length === 0 && near.length === 0 && (
+      {answers.length === 0 && near.length === 0 && dishes.length === 0 && (
         <div className="jx-empty-art" data-testid="empty-art" aria-hidden="true">
           <img className="jx-day-only" src={emptyDay} alt="" />
           <img className="jx-night-only" src={emptyNight} alt="" />
         </div>
       )}
+      {dishes.length > 0 && (
+        <section className="jx-results" data-testid="dishes" aria-labelledby="jx-dishes-title">
+          <h2 className="jx-section-title" id="jx-dishes-title">
+            Món ở quán này
+          </h2>
+          {dishes.map(row)}
+        </section>
+      )}
       {near.length > 0 && (
-        <section className="jx-results" data-testid="near-plates" aria-labelledby="jx-near-title">
+        <section className="jx-results" data-testid={wholePlate ? 'near-plates' : 'near-names'} aria-labelledby="jx-near-title">
           <h2 className="jx-section-title" id="jx-near-title">
-            Biển gần giống, có thể là xe khác
+            {wholePlate ? 'Biển gần giống, có thể là xe khác' : 'Tên gần giống, có thể là chỗ khác'}
           </h2>
           {near.map(row)}
         </section>

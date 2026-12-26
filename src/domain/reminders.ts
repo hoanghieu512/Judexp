@@ -30,6 +30,7 @@ export interface Reminder {
 }
 
 export const REMIND_AFTER_MS = 90 * 60_000;
+export const SAME_MEETING_MS = 12 * 60 * 60_000;
 export const GIVE_UP_AFTER_MS = 48 * 60 * 60_000;
 
 /** Stable for an id, in 1..2147483647: Android notification and alarm ids are ints. */

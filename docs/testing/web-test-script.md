@@ -4,6 +4,8 @@ Dùng cho bot (Grok, Gemini) hoặc người, trên bản dựng bằng `npm run
 
 Đây là test phụ. Thông báo Android, chọn folder kho thật, Syncthing, màn mở app và tốc độ vẫn phải thử trên máy thật bằng `npm run e2e`.
 
+Trang đang chạy: https://judexp-test.pages.dev. Đưa bản mới lên: commit trước (nhãn lấy phiên bản từ git), `npm run build:web`, rồi `npx wrangler pages deploy dist-web --project-name judexp-test --branch main`.
+
 Cách dùng: thay `<LINK>` bằng địa chỉ trang, chép cả khối dưới đây dán cho bot. Khi đổi dữ liệu mẫu trong `docs/design/watercolor/tools/harness/main.tsx` thì chạy lại từng ca và sửa kết quả mong đợi ở đây.
 
 ```text
@@ -24,8 +26,8 @@ PHẦN 1. TRA CỨU (gõ vào ô "Biển số hoặc tên quán")
 4. Gõ 59MĐ1-222.33. Đúng: kết quả chính là ✔ Đỗ Thị Mai. Võ Thanh Long chỉ được nằm trong mục "Biển gần giống".
 5. Gõ 59M1-222.33. Đúng: ngược lại, kết quả chính là ✕ Võ Thanh Long.
 6. Gõ lần lượt "Phở Ngon Q.1", "phở ngon q 1", "Phở Ngon Q1". Đúng: cả ba lần đều ra đúng một quán, 2 lần gặp.
-7. Gõ "Quân Mập". Đúng: ✕ Quân Mập đứng trên ✔ Quán Mập. Gõ "Quán Mập" thì thứ tự ngược lại.
-8. Gõ "Quận 1 Bistro". Đúng: ✕ Quận 1 Bistro đứng trên ✔ Quán 1 Bistro.
+7. Gõ "Quân Mập". Đúng: kết quả chính là ✕ Quân Mập, còn ✔ Quán Mập nằm trong mục "Tên gần giống, có thể là chỗ khác". Gõ "Quán Mập" thì ngược lại.
+8. Gõ "Quận 1 Bistro". Đúng: kết quả chính là ✕ Quận 1 Bistro, còn ✔ Quán 1 Bistro nằm trong mục "Tên gần giống".
 9. Gõ "duc loi". Đúng: một quán duy nhất, Quán Đức Lợi, 2 lần gặp.
 10. Gõ 123. Đúng: có Circle K 123 Lê Lợi trong kết quả.
 11. Gõ pizza. Đúng: "Chưa ghé chỗ này. Không có gì để nhớ lại."
@@ -38,7 +40,7 @@ PHẦN 2. CHẤM VÀ NHẮC
 
 PHẦN 3. SỬA VÀ GỘP
 16. Tra 51G88812, bấm vào kết quả, bấm vào lần gặp trên cùng, chọn "Tốt". Đúng: tra lại 51G88812 thì dấu ✕ đổi thành ✔.
-17. Tra "ba ghi", mở "Quán Cơm Tấm Ba Ghi". Đúng: app hỏi "Có phải cùng một quán không: Cơm tấm Ba Ghi Q7?". Bấm "Đúng, gộp lại" rồi tra lại "ba ghi". Đúng: còn một quán, 3 lần gặp (tên hiện là tên nào trong hai tên cũng được).
+17. Tra "ba ghi", mở "Quán Cơm Tấm Ba Ghi". Đúng: app hỏi "Có phải cùng một quán không: Cơm tấm Ba Ghi Q7?". Bấm "Đúng, gộp lại" rồi tra lại "ba ghi". Đúng: còn một quán, 3 lần gặp, tên hiện là "Quán Cơm Tấm Ba Ghi".
 
 PHẦN 4. CÁC TRẠNG THÁI KHÁC (thêm phần sau vào cuối link)
 18. ?pin=1234. Đúng: app hỏi PIN. Nhập 1111 không vào được, nhập 1234 vào được.
@@ -47,19 +49,33 @@ PHẦN 4. CÁC TRẠNG THÁI KHÁC (thêm phần sau vào cuối link)
 21. ?sync=offline, vào "Cài đặt". Đúng: hiện "Chưa thấy Atomman".
 22. ?scheme=dark. Đúng: nền tối, chữ vẫn đọc rõ.
 
-PHẦN 5. TỰ THỬ
+PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
+23. ?noremind=1. Gõ "Phở Ngon Q10", đợi 4 giây. Đúng: "Chưa ghé chỗ này", Phở Ngon Q.1 nằm trong mục "Tên gần giống". Xóa trống ô tìm. Đúng: "Chờ chấm" không có Phở Ngon.
+24. ?empty=1&noremind=1. Chấm nhanh quán "Nhà hàng Ngon" (Tốt), rồi quán "Quán Ngon" (Xấu). Đúng: hai dòng riêng, và app hỏi "Có phải cùng một quán không: Quán Ngon và Nhà hàng Ngon?". Bấm "Đúng, gộp lại". Đúng: còn một dòng "Nhà hàng Ngon", 2 lần gặp.
+25. Làm lại ca 24 nhưng bấm "Không phải", rồi mở hồ sơ từng quán. Đúng: vẫn hai quán, app không hỏi lại.
+26. Chấm nhanh, chọn "Địa điểm", gõ "Cà phê Okkio", bấm "Xấu". Đúng: "Lưu" chưa bấm được, app hỏi chấm tiếp vào địa điểm cũ hay là nơi khác. Chọn "Cà phê Okkio, 1 lần gặp", bấm "Lưu". Đúng: một dòng Cà phê Okkio, 2 lần gặp.
+27. Chấm nhanh, chọn "Món", gõ "Phở bò", bấm "Tốt". Đúng: "Lưu" chưa bấm được vì chưa có quán. Gõ "Phở Hòa" vào ô "Quán có món này", chọn "Phở Hòa Pasteur", bấm "Lưu". Làm lại với quán "Phở 24", chấm "Xấu". Tra "phở bò". Đúng: hai dòng riêng, mỗi dòng ghi rõ ở quán nào.
+28. ?noremind=1. Tra 51G88812, mở hồ sơ, sửa lần gặp trên cùng thành "Tốt", về Tra cứu. Đúng: "Chờ chấm" không có Trần Minh Hải.
+29. ?noremind=1. Tra 60B-123.45, đợi 4 giây, rồi chấm nhanh đúng biển đó. Đúng: "Chờ chấm" không có 60B-123.45.
+
+30. ?empty=1&noremind=1. Chấm nhanh món "Phở bò" ở quán "Quán Ngon" (Tốt). Tra "Quán Ngon". Đúng: "Chưa chấm quán này.", món nằm dưới "Món ở quán này". Đợi 4 giây rồi xóa trống ô tìm. Đúng: "Chờ chấm" không có Phở bò. Chấm nhanh thêm quán "Quán Ngon" (Xấu), tra lại "Quán Ngon", đợi 4 giây, xóa trống ô tìm. Đúng: "Chờ chấm" có Quán Ngon, không có Phở bò.
+31. ?empty=1&noremind=1. Chấm nhanh quán "Quán Ngon" (Tốt), rồi món "Phở bò", gõ quán là "Ngon". Đúng: chưa lưu được, app hỏi món ở quán đã có hay quán khác. Chọn "Quán Ngon" rồi lưu. Đúng: dòng món ghi "ở Quán Ngon".
+32. ?noremind=1. Tra "Quận 1", đợi 4 giây, xóa trống ô tìm. Đúng: ✕ Quận 1 Bistro là kết quả chính, ✔ Quán 1 Bistro nằm trong "Tên gần giống"; nếu có nhắc mới thì chỉ được là Quận 1 Bistro.
+
+PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
 
 ĐÃ BIẾT, KHÔNG BÁO LẠI
 - Tải lại trang thì dữ liệu mất. Nhãn "Bản thử" ở đáy che một phần nhỏ. Thông báo không hiện trên web.
 - "Phở 24" và "Phở24" là hai quán khác nhau. Gõ không dấu "Quan 1 Bistro" được hiểu là "Quán 1 Bistro".
 - Tên khác dấu nhưng giống chữ (như "Phở Bò" và "Phở Bơ") dùng chung một hồ sơ.
+- Biển "51F-123.45" và "51F1-2345" ra cùng một xe, vì biển được so sau khi bỏ dấu chấm và gạch.
 - API key hiện trong Cài đặt là giá trị giả.
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 22 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
-Với mỗi lỗi, và mỗi điều tìm được ở phần 5:
+Bảng 32 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì
 - Kết quả thấy được (kèm ảnh nếu chụp được)

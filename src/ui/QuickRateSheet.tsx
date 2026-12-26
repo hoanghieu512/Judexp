@@ -1,6 +1,11 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { newEncounter, type EntityKind, type Geo, type JudexpEvent, type Verdict } from '../domain/events';
-import { dishKey, normalizePlate, restaurantKey } from '../domain/keys';
+import { displayName } from '../domain/displayName';
+import { dishKey, foldName, normalizePlate, restaurantKey } from '../domain/keys';
+import { restaurantsIn, sameNameRestaurants } from '../domain/restaurants';
+import { emptyState, type Entity, type State } from '../domain/reduce';
+import { searchEntities } from '../search/fuzzy';
+import { meetingCount } from '../domain/color';
 import { tagsFor } from '../domain/tags';
 import KindIcon from './KindIcon';
 import './ui.css';
@@ -25,16 +30,27 @@ const KINDS: { value: EntityKind; label: string }[] = [
   { value: 'place', label: 'Địa điểm' },
 ];
 
+const NO_STATE = emptyState();
+const MAX_RESTAURANTS_OFFERED = 5;
+
 /**
  * A place keeps a generated key rather than its name (§6): names get retyped
  * and two different places share one often enough that a name key would
  * either split one place in two or fold two into one.
  */
-function keyFor(kind: EntityKind, raw: string, placeKey: string): string {
+function keyFor(kind: EntityKind, raw: string, placeKey: string, keyOfRestaurant: string): string {
   if (kind === 'driver') return normalizePlate(raw);
   if (kind === 'restaurant') return restaurantKey(raw);
-  if (kind === 'dish') return dishKey('', raw);
+  if (kind === 'dish') return dishKey(keyOfRestaurant, raw);
   return raw.trim() === '' ? '' : placeKey;
+}
+
+function placesNamed(state: State, raw: string): Entity[] {
+  const name = foldName(raw);
+  if (name === '') return [];
+  return [...state.entities.values()].filter(
+    (e) => e.kind === 'place' && !e.mergedInto && e.labels.some((label) => foldName(label) === name),
+  );
 }
 
 /**
@@ -48,6 +64,7 @@ export default function QuickRateSheet({
   device,
   onSave,
   getPosition,
+  state = NO_STATE,
 }: {
   /** Fix the kind to hide the picker; leave it out to let huynh choose. */
   kind?: EntityKind;
@@ -55,10 +72,14 @@ export default function QuickRateSheet({
   device: string;
   onSave: (event: JudexpEvent) => void;
   getPosition?: () => Promise<Geo>;
+  state?: State;
 }) {
   const [chosenKind, setChosenKind] = useState<EntityKind>(fixedKind ?? 'driver');
   const kind = fixedKind ?? chosenKind;
-  const placeKey = useRef(`place-${crypto.randomUUID().replace(/-/g, '')}`);
+  const newPlaceKey = useRef(`place-${crypto.randomUUID().replace(/-/g, '')}`);
+  const [pickedPlace, setPickedPlace] = useState('');
+  const [restaurant, setRestaurant] = useState('');
+  const [pickedRestaurant, setPickedRestaurant] = useState('');
   const [raw, setRaw] = useState('');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [tags, setTags] = useState<string[]>([]);
@@ -67,7 +88,18 @@ export default function QuickRateSheet({
   const [geo, setGeo] = useState<Geo | null>(null);
 
   const vocabulary = tagsFor(kind);
-  const key = keyFor(kind, raw, placeKey.current);
+  const samePlaces = kind === 'place' ? placesNamed(state, raw) : [];
+  const placeKey = samePlaces.length > 0 ? pickedPlace : newPlaceKey.current;
+  const restaurants = useMemo(() => restaurantsIn(state), [state]);
+  const typedRestaurantKey = restaurantKey(restaurant);
+  const sameRestaurants = kind === 'dish' ? sameNameRestaurants(restaurants, restaurant) : [];
+  const keyOfRestaurant = pickedRestaurant || (sameRestaurants.length > 0 ? '' : typedRestaurantKey);
+  const key = keyFor(kind, raw, placeKey, keyOfRestaurant);
+  const likeRestaurants =
+    kind === 'dish' && pickedRestaurant === ''
+      ? searchEntities(restaurants, restaurant).slice(0, MAX_RESTAURANTS_OFFERED)
+      : [];
+  const offered = sameRestaurants.length > 0 ? sameRestaurants : likeRestaurants;
   const canSave = verdict !== null && key !== '';
 
   function toggle(tag: string) {
@@ -87,7 +119,12 @@ export default function QuickRateSheet({
       newEncounter({
         author,
         device,
-        entityRef: { kind, key, label: raw.trim() },
+        entityRef: {
+          kind,
+          key,
+          label: raw.trim(),
+          ...(kind === 'dish' && { restaurantLabel: restaurant.trim() }),
+        },
         verdict,
         tags,
         note: note.trim() === '' ? undefined : note.trim(),
@@ -111,6 +148,7 @@ export default function QuickRateSheet({
               onClick={() => {
                 setChosenKind(k.value);
                 setTags([]);
+                setPickedPlace('');
               }}
             >
               <KindIcon kind={k.value} size={28} />
@@ -127,8 +165,88 @@ export default function QuickRateSheet({
         id="jx-entity"
         className={kind === 'driver' ? 'jx-search jx-plate' : 'jx-search'}
         value={raw}
-        onChange={(e) => setRaw(e.target.value)}
+        onChange={(e) => {
+          setRaw(e.target.value);
+          setPickedPlace('');
+        }}
       />
+
+      {samePlaces.length > 0 && (
+        <div>
+          <p className="jx-sub">Đã có địa điểm tên này. Chấm tiếp vào đó, hay là nơi khác?</p>
+          <div className="jx-tags">
+            {samePlaces.map((place) => (
+              <button
+                key={place.key}
+                type="button"
+                className="jx-tag"
+                data-selected={pickedPlace === place.key}
+                aria-pressed={pickedPlace === place.key}
+                onClick={() => setPickedPlace(place.key)}
+              >
+                {displayName(place)}, {meetingCount(place)} lần gặp
+              </button>
+            ))}
+            <button
+              type="button"
+              className="jx-tag"
+              data-selected={pickedPlace === newPlaceKey.current}
+              aria-pressed={pickedPlace === newPlaceKey.current}
+              onClick={() => setPickedPlace(newPlaceKey.current)}
+            >
+              Địa điểm khác, trùng tên
+            </button>
+          </div>
+        </div>
+      )}
+
+      {kind === 'dish' && (
+        <>
+          <label className="jx-sub" htmlFor="jx-restaurant">
+            Quán có món này
+          </label>
+          <input
+            id="jx-restaurant"
+            className="jx-search"
+            value={restaurant}
+            onChange={(e) => {
+              setRestaurant(e.target.value);
+              setPickedRestaurant('');
+            }}
+          />
+          {sameRestaurants.length > 0 && (
+            <p className="jx-sub">Đã có quán tên gần như vậy. Món này ở quán đó, hay ở quán khác?</p>
+          )}
+          {offered.length > 0 && (
+            <div className="jx-tags">
+              {offered.map((known) => (
+                <button
+                  key={known.key}
+                  type="button"
+                  className="jx-tag"
+                  onClick={() => {
+                    setRestaurant(displayName(known));
+                    setPickedRestaurant(known.key);
+                  }}
+                >
+                  {displayName(known)}
+                </button>
+              ))}
+              {sameRestaurants.length > 0 && (
+                <button
+                  type="button"
+                  className="jx-tag"
+                  data-selected={pickedRestaurant === typedRestaurantKey}
+                  aria-pressed={pickedRestaurant === typedRestaurantKey}
+                  onClick={() => setPickedRestaurant(typedRestaurantKey)}
+                >
+                  Quán khác, gần trùng tên
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      )}
 
       {kind === 'place' && getPosition !== undefined && (
         <div>

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { searchEntities, searchHits } from './fuzzy';
 import { lookupTarget } from './lookupTarget';
-import { normalizePlate, restaurantKey } from '../domain/keys';
+import { dishKey, normalizePlate, restaurantKey } from '../domain/keys';
 import { applyEvents, emptyState, type State } from '../domain/reduce';
 import type { EntityKind, JudexpEvent } from '../domain/events';
 
@@ -194,15 +194,15 @@ describe('searchEntities, while typing', () => {
   );
 
   it('finds a place while its generic prefix is still being typed', () => {
-    expect(keys(st, 'quán')).toEqual(['ba ghi']);
-    expect(keys(st, 'quán b')).toEqual(['ba ghi']);
-    expect(keys(st, 'nha hang')).toEqual(['ngoc suong']);
-    expect(keys(st, 'nhà hàng n')).toEqual(['ngoc suong']);
+    expect(keys(st, 'quán')).toEqual(['quán ba ghi']);
+    expect(keys(st, 'quán b')).toEqual(['quán ba ghi']);
+    expect(keys(st, 'nha hang')).toEqual(['nhà hàng ngoc suong']);
+    expect(keys(st, 'nhà hàng n')).toEqual(['nhà hàng ngoc suong']);
   });
 
   it('still finds the place by its name alone', () => {
-    expect(keys(st, 'ba ghi')).toEqual(['ba ghi']);
-    expect(keys(st, 'ngoc')).toEqual(['ngoc suong']);
+    expect(keys(st, 'ba ghi')).toEqual(['quán ba ghi']);
+    expect(keys(st, 'ngoc')).toEqual(['nhà hàng ngoc suong']);
   });
 });
 
@@ -244,9 +244,9 @@ describe('searchEntities, "Quận" and "Quán"', () => {
   it('takes only the one written with the same marks as the whole name', () => {
     const st = stateWith(quan, district);
     expect(exact(st, 'Quận 1 Bistro')).toEqual(['quan 1 bistro']);
-    expect(exact(st, 'Quán 1 Bistro')).toEqual(['1 bistro']);
+    expect(exact(st, 'Quán 1 Bistro')).toEqual(['quán 1 bistro']);
     expect(lookupTarget('Quận 1 Bistro', searchHits(st, 'Quận 1 Bistro'))?.key).toBe('quan 1 bistro');
-    expect(lookupTarget('Quán 1 Bistro', searchHits(st, 'Quán 1 Bistro'))?.key).toBe('1 bistro');
+    expect(lookupTarget('Quán 1 Bistro', searchHits(st, 'Quán 1 Bistro'))?.key).toBe('quán 1 bistro');
   });
 
   it('still shows the other one, as a loose match', () => {
@@ -255,7 +255,7 @@ describe('searchEntities, "Quận" and "Quán"', () => {
   });
 
   it('takes either one in full when typed without marks', () => {
-    expect(exact(stateWith(quan), 'quan 1 bistro')).toEqual(['1 bistro']);
+    expect(exact(stateWith(quan), 'quan 1 bistro')).toEqual(['quán 1 bistro']);
     expect(exact(stateWith(district), 'quan 1 bistro')).toEqual(['quan 1 bistro']);
   });
 });
@@ -268,13 +268,13 @@ describe('searchEntities, a name that only looks like it has a generic prefix', 
   const target = (q: string) => lookupTarget(q, searchHits(st, q))?.key;
 
   it('tells the two places apart when typed with marks', () => {
-    expect(target('Quán Mập')).toBe('map');
+    expect(target('Quán Mập')).toBe('quán map');
     expect(target('Quân Mập')).toBe('quan map');
   });
 
   it('does not take the bare word for the whole name of the place that keeps its first word', () => {
     expect(searchHits(st, 'map')).toMatchObject([
-      { entity: { key: 'map' }, match: 'exact' },
+      { entity: { key: 'quán map' }, match: 'exact' },
       { entity: { key: 'quan map' }, match: 'loose' },
     ]);
   });
@@ -296,7 +296,7 @@ describe('searchEntities, OCR text', () => {
 });
 
 describe('searchHits', () => {
-  const st = stateWith(met('driver', '59H123456'), met('driver', '59H123457'), met('restaurant', 'ba ghi', 'Quán Ba Ghi'));
+  const st = stateWith(met('driver', '59H123456'), met('driver', '59H123457'), met('restaurant', 'quán ba ghi', 'Quán Ba Ghi'));
   const matched = (q: string, how: string) =>
     searchHits(st, q)
       .filter((h) => h.match === how)
@@ -305,14 +305,128 @@ describe('searchHits', () => {
   it('marks only a match on the whole plate or the whole name as exact', () => {
     expect(matched('59H1-234.56', 'exact')).toEqual(['59H123456']);
     expect(matched('59h1', 'exact')).toEqual([]);
-    expect(matched('Ba Ghi', 'exact')).toEqual(['ba ghi']);
-    expect(matched('Quán Ba Ghi', 'exact')).toEqual(['ba ghi']);
+    expect(matched('Ba Ghi', 'exact')).toEqual(['quán ba ghi']);
+    expect(matched('Quán Ba Ghi', 'exact')).toEqual(['quán ba ghi']);
     expect(matched('ba', 'exact')).toEqual([]);
   });
 
   it('marks a plate or name that starts with the whole query as a prefix', () => {
     expect(matched('59h1', 'prefix')).toEqual(['59H123456', '59H123457']);
-    expect(matched('ba', 'prefix')).toEqual(['ba ghi']);
+    expect(matched('ba', 'prefix')).toEqual(['quán ba ghi']);
     expect(matched('59H123456', 'prefix')).toEqual([]);
+  });
+});
+
+describe('searchHits, names that are only similar', () => {
+  const place = (label: string) => met('restaurant', restaurantKey(label), label);
+  const hit = (st: State, q: string, label: string) => searchHits(st, q).find((h) => h.entity.key === restaurantKey(label));
+
+  it('marks another number as similar, whichever of the two is longer', () => {
+    expect(hit(stateWith(place('Phở Ngon Q1')), 'Phở Ngon Q10', 'Phở Ngon Q1')?.similar).toBe(true);
+    expect(hit(stateWith(place('Phở Ngon Q10')), 'Phở Ngon Q1', 'Phở Ngon Q10')?.similar).toBe(true);
+  });
+
+  it('marks a typo as similar', () => {
+    expect(hit(stateWith(place('Phở Hòa Pasteur')), 'pho hoa pastuer', 'Phở Hòa Pasteur')?.similar).toBe(true);
+  });
+
+  it('marks the same letters with other marks as similar', () => {
+    expect(hit(stateWith(place('Quán 1 Bistro')), 'Quận 1 Bistro', 'Quán 1 Bistro')?.similar).toBe(true);
+  });
+
+  it('marks the same name behind another generic prefix as similar', () => {
+    const st = stateWith(place('Quán Ngon'), place('Nhà hàng Ngon'));
+    expect(hit(st, 'Nhà hàng Ngon', 'Nhà hàng Ngon')).toMatchObject({ match: 'exact', similar: false });
+    expect(hit(st, 'Nhà hàng Ngon', 'Quán Ngon')?.similar).toBe(true);
+    expect(searchHits(st, 'ngon').map((h) => h.match)).toEqual(['exact', 'exact']);
+  });
+
+  it('does not call a name still being typed similar', () => {
+    const st = stateWith(place('Phở Hòa Pasteur'), place('Bún Bò 145'));
+    expect(hit(st, 'pho ho', 'Phở Hòa Pasteur')?.similar).toBe(false);
+    expect(hit(st, 'pasteur', 'Phở Hòa Pasteur')?.similar).toBe(false);
+    expect(hit(st, '14', 'Bún Bò 145')?.similar).toBe(false);
+  });
+
+  it('leaves no reminder on a place that is only similar', () => {
+    const q1 = stateWith(place('Phở Ngon Q1'));
+    expect(lookupTarget('Phở Ngon Q10', searchHits(q1, 'Phở Ngon Q10'))).toBeNull();
+    const q10 = stateWith(place('Phở Ngon Q10'));
+    expect(lookupTarget('Phở Ngon Q1', searchHits(q10, 'Phở Ngon Q1'))).toBeNull();
+    const ngon = stateWith(place('Quán Ngon'));
+    expect(lookupTarget('Nhà hàng Ngon', searchHits(ngon, 'Nhà hàng Ngon'))).toBeNull();
+    expect(lookupTarget('ngon', searchHits(ngon, 'ngon'))?.key).toBe('quán ngon');
+  });
+});
+
+describe('searchHits, a dish and its restaurant', () => {
+  const place = (label: string) => met('restaurant', restaurantKey(label), label);
+  const dish = (at: string, label: string) => {
+    const key = dishKey(restaurantKey(at), label);
+    return met('dish', key, label, { entityRef: { kind: 'dish', key, label, restaurantLabel: at } });
+  };
+  const target = (st: State, q: string) => lookupTarget(q, searchHits(st, q))?.key ?? null;
+
+  it('finds a dish by its restaurant without letting it answer for the restaurant', () => {
+    const st = stateWith(dish('Quán Ngon', 'Phở bò'));
+    expect(searchHits(st, 'Quán Ngon')).toMatchObject([{ match: 'loose', similar: false, dishOf: true }]);
+    expect(target(st, 'Quán Ngon')).toBeNull();
+  });
+
+  it('shows a dish as only similar when its restaurant is only similar', () => {
+    expect(searchHits(stateWith(dish('Quán Ngon', 'Phở bò')), 'Nhà hàng Ngon')).toMatchObject([{ similar: true }]);
+    expect(searchHits(stateWith(dish('Quán 1 Bistro', 'Phở bò')), 'Quận 1 Bistro')).toMatchObject([{ similar: true }]);
+    expect(target(stateWith(dish('Quán Ngon', 'Phở bò')), 'Nhà hàng Ngon')).toBeNull();
+  });
+
+  it('still points at the restaurant once a dish there is known', () => {
+    const st = stateWith(place('Phở Hòa'), dish('Phở Hòa', 'Phở bò'));
+    expect(target(st, 'Phở Hòa')).toBe('pho hoa');
+    expect(target(st, 'hòa')).toBe('pho hoa');
+  });
+
+  it('points at a dish looked up by its own name', () => {
+    expect(target(stateWith(dish('Quán Ngon', 'Phở bò')), 'phở bò')).toBe('quán ngon::pho bo');
+  });
+});
+
+describe('searchHits, the first word of a longer name', () => {
+  const place = (label: string) => met('restaurant', restaurantKey(label), label);
+  const only = (label: string, q: string) => {
+    const hits = searchHits(stateWith(place(label)), q);
+    expect(hits, `${q} in ${label}`).toHaveLength(1);
+    return { similar: hits[0].similar, target: lookupTarget(q, hits)?.key ?? null };
+  };
+
+  it('does not take "Quân" or "Quận" for the start of a "Quán", or the reverse', () => {
+    for (const [label, q] of [
+      ['Quán Mập Gò Vấp', 'Quân Mập'],
+      ['Quán 1 Bistro', 'Quận 1'],
+      ['Quán 1 Bistro', 'Quận'],
+      ['Quân Mập Gò Vấp', 'Quán Mập'],
+      ['Quân Mập', 'Quán'],
+    ]) {
+      expect(only(label, q), `${q} in ${label}`).toEqual({ similar: true, target: null });
+    }
+  });
+
+  it('still finds a district written after the generic prefix', () => {
+    expect(only('Quán Quận 1 Bistro', 'Quận 1')).toEqual({ similar: false, target: restaurantKey('Quán Quận 1 Bistro') });
+  });
+
+  it('takes either when typed without marks', () => {
+    expect(only('Quân Mập Gò Vấp', 'quan map').similar).toBe(false);
+    expect(only('Quán Mập Gò Vấp', 'quan map').similar).toBe(false);
+  });
+
+  it('takes a name without a prefix as only similar to one typed with it', () => {
+    expect(only('Ngon', 'Nhà hàng Ngon')).toEqual({ similar: true, target: null });
+    const both = stateWith(place('Ngon'), place('Quán Ngon'));
+    expect(lookupTarget('Quán Ngon', searchHits(both, 'Quán Ngon'))?.key).toBe('quán ngon');
+  });
+
+  it('still answers a name typed without the prefix it carries', () => {
+    expect(only('Quán Ba Ghi', 'Ba Ghi')).toEqual({ similar: false, target: 'quán ba ghi' });
+    expect(only('Phở Quán Mới', 'quán mới')).toEqual({ similar: false, target: 'pho quan moi' });
   });
 });

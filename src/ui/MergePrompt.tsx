@@ -1,3 +1,4 @@
+import { displayName } from '../domain/displayName';
 import type { MergeCandidate } from '../domain/merge';
 
 /**
@@ -7,18 +8,20 @@ import type { MergeCandidate } from '../domain/merge';
  */
 export default function MergePrompt({
   candidate,
+  asking,
   onConfirm,
   onDismiss,
 }: {
   candidate: MergeCandidate;
+  asking?: string;
   onConfirm: () => void;
   onDismiss: () => void;
 }) {
-  const label = candidate.entity.labels[candidate.entity.labels.length - 1] ?? candidate.entity.key;
+  const label = displayName(candidate.entity);
 
   return (
     <div className="jx-prompt" data-testid="merge-prompt">
-      <p className="jx-name">Có phải cùng một quán không: {label}?</p>
+      <p className="jx-name">Có phải cùng một quán không: {asking ? `${asking} và ${label}` : label}?</p>
       <p className="jx-sub">
         {candidate.basis === 'nearby'
           ? 'Tên gần giống và cách đây dưới 150m.'
