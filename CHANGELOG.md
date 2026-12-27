@@ -14,7 +14,7 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
 - **Hình thể loại lên đầu hàng, dấu trạng thái về cuối** (huynh đề xuất): danh sách trộn xe, quán và món nên cần thấy "cái gì" trước "tốt hay xấu". Hình từ 28 lên 40 px (ảnh 80 và 120 px ở `src/assets/kinds`, thay cỡ 64 và 96 không còn chỗ dùng), dấu giữ 36 px sát mép phải. Áp cho Gặp gần đây, kết quả tra cứu, Chờ chấm và đầu hồ sơ (`EntityRow`, `PendingBox`, `EntityPage`). "Các lần gặp" giữ dấu ở đầu, vì ở đó không có hình.
 - **Màn rộng gom vào một cột giữa, tối đa 640 px** (`--jx-content-max`), để dấu trạng thái không nằm quá xa tên. Điện thoại cầm dọc không đổi.
 - **Các thẻ trong Chờ chấm có khoảng hở** như Gặp gần đây, trước đó dính sát nhau.
-- Đã kiểm: Vitest, `tsc`, bản dựng web, đo bố cục trên Chromium ở bề ngang 360, 375, 480 và 1280 px. Chưa kiểm trên máy thật, chưa chạy lại e2e.
+- Đã kiểm: Vitest, `tsc`, bản dựng web, đo bố cục trên Chromium ở bề ngang 360, 375, 480 và 1280 px. Máy thật ngày 2026-12-27, bản `9f6cca0`: UBS1 e2e 3/3, danh sách và hồ sơ đúng ở nền sáng; Redmi Note 9S đúng ở nền tối, xoay ngang thì menu gom vào giữa. Chưa kiểm trên máy thật: hình quán và món, thẻ nhắc bốn nút (kho trên hai máy chỉ có xe, lúc kiểm không có nhắc nào chờ).
 ### Fixed
 - **Đợt 2, từ 32 ca trên bản `4f6f412`** (Grok, Gemini, Claude; 32/32 đạt, 12 lỗi ở phần tự thử, tái hiện đủ trước khi sửa). `package.json` lên 0.3.2, chưa gắn tag:
   - **Bấm đúp Lưu ghi hai event cho một chuyến khi kho ghi chậm**: trang thử ghi tức thì nên bot không thấy; tái hiện bằng kho giả ghi chậm. Nay mọi lần ghi xếp hàng (`src/storage/writeQueue.ts`), lần ghi trùng nội dung với lần đang chờ thì bỏ, form chấm khóa tới khi ghi xong, ghi hỏng thì mở lại còn nguyên chữ.
