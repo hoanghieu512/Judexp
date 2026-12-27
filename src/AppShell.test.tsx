@@ -928,7 +928,77 @@ describe('AppShell, moving between screens', () => {
     go(/tra cứu/i);
     look('phở');
     go(/chấm nhanh/i);
-    expect(plate()).toHaveValue('');
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('phở');
+  });
+
+  it('knows the plate of an opened record even when its last label is a person', async () => {
+    const kho = await open();
+    kho.files.set('a.json', JSON.stringify({
+      schemaVersion: 1, eventId: 'a', type: 'encounter', author: 'hieu', device: 'dgen1', createdAt: '2026-10-15T12:00:00Z',
+      visibility: 'private', entityRef: { kind: 'driver', key: '60B99999', label: 'Nguyễn Văn Tâm' }, verdict: 'good', tags: [],
+    }));
+    await rate('Xe', '59H1-234.56', '59H123456');
+    fireEvent.click(await screen.findByTestId('entity-60B99999'));
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('60B99999');
+  });
+
+  it('starts the rating sheet with the restaurant of an opened record', async () => {
+    await open();
+    await rate('Quán', 'Phở Lý', 'pho ly');
+    fireEvent.click(screen.getByTestId('entity-pho ly'));
+    go(/chấm nhanh/i);
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('Phở Lý');
+  });
+
+  const rate = async (kind: string, name: string, key: string) => {
+    go(/chấm nhanh/i);
+    go(new RegExp(`^${kind}$`, 'i'));
+    fireEvent.change(document.querySelector('#jx-entity') as HTMLElement, { target: { value: name } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByTestId(`entity-${key}`);
+  };
+
+  it('keeps the kind just rated for the next rating, unless a plate was looked up', async () => {
+    await open();
+    await rate('Quán', 'Phở Lý', 'pho ly');
+    go(/chấm nhanh/i);
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('');
+    go(/tra cứu/i);
+    look('60B-123.45');
+    go(/chấm nhanh/i);
+    expect(plate()).toHaveValue('60B-123.45');
+  });
+
+  it('starts the rating sheet with the restaurant just looked up when it is clear which one', async () => {
+    await open();
+    await rate('Quán', 'Phở Hòa Pasteur', 'pho hoa pasteur');
+    look('pasteur');
+    go(/chấm nhanh/i);
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('Phở Hòa Pasteur');
+    go(/tra cứu/i);
+    await rate('Quán', 'Phở Lý', 'pho ly');
+    look('phở');
+    go(/chấm nhanh/i);
+    expect(screen.getByLabelText(/tên quán/i)).toHaveValue('');
+  });
+
+  it('comes back from a record to the same words and the same place in the list', async () => {
+    await open();
+    await rate('Quán', 'Phở Lý', 'pho ly');
+    look('phở');
+    const shell = document.querySelector('.jx-app') as HTMLElement;
+    shell.scrollTop = 340;
+    fireEvent.click(screen.getByTestId('entity-pho ly'));
+    expect(shell.scrollTop).toBe(0);
+    go(/quay lại/i);
+    expect(screen.getByRole('searchbox')).toHaveValue('phở');
+    expect(shell.scrollTop).toBe(340);
+    fireEvent.click(screen.getByTestId('entity-pho ly'));
+    go(/tra cứu/i);
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(shell.scrollTop).toBe(0);
   });
 
   it('asks which car is meant when another plate was looked up over an unfinished rating', async () => {

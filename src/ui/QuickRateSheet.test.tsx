@@ -586,3 +586,56 @@ describe('QuickRateSheet, places that look the same', () => {
     expect(labels[1]).toMatch(/hôm nay, lúc \d\d:00:40$/);
   });
 });
+
+describe('QuickRateSheet, a dish at a restaurant that only looks known', () => {
+  const pasteur: JudexpEvent = {
+    schemaVersion: 1,
+    eventId: 'pasteur',
+    type: 'encounter',
+    author: 'huynh',
+    device: 'zflip4',
+    createdAt: '2026-10-16T10:00:00Z',
+    visibility: 'private',
+    entityRef: { kind: 'restaurant', key: 'pho hoa pasteur', label: 'Phở Hòa Pasteur' },
+    verdict: 'good',
+    tags: [],
+  };
+  const open = (restaurant: string) => {
+    const onSave = vi.fn<(e: JudexpEvent) => void>();
+    render(<QuickRateSheet kind="dish" author="huynh" device="zflip4" onSave={onSave} state={applyEvents(emptyState(), [pasteur])} />);
+    fireEvent.change(screen.getByLabelText(/tên món/i), { target: { value: 'Phở bò' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.change(screen.getByLabelText(/quán có món này/i), { target: { value: restaurant } });
+    return onSave;
+  };
+
+  it('asks before making a new restaurant', () => {
+    const onSave = open('Phở Hòa');
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Phở Hòa Pasteur' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Quán khác' }));
+    expect(screen.getByRole('button', { name: 'Quán khác' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(saveButton());
+    expect(onSave.mock.calls[0][0].entityRef?.key).toBe('pho hoa::pho bo');
+  });
+
+  it('does not ask about one typed in full, or one unlike any other', () => {
+    open('Phở Hòa Pasteur');
+    expect(saveButton()).toBeEnabled();
+    fireEvent.change(screen.getByLabelText(/quán có món này/i), { target: { value: 'Bún Chả Obama' } });
+    expect(saveButton()).toBeEnabled();
+  });
+});
+
+describe('QuickRateSheet, a plate typed as a name', () => {
+  it('does not save it, and moves it to a car in one tap', () => {
+    const onSave = vi.fn<(e: JudexpEvent) => void>();
+    render(<QuickRateSheet author="huynh" device="zflip4" onSave={onSave} draft={newDraft('restaurant')} />);
+    fireEvent.change(screen.getByLabelText(/tên quán/i), { target: { value: '59H1-234.56' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(saveButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Đây là xe' }));
+    fireEvent.click(saveButton());
+    expect(onSave.mock.calls[0][0].entityRef).toMatchObject({ kind: 'driver', key: '59H123456' });
+  });
+});

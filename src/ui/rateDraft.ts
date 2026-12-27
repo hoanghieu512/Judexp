@@ -71,11 +71,12 @@ function isAbout(draft: RateDraft, plate: string): boolean {
   return draft.kind === 'driver' && normalizePlate(draft.raw) === normalizePlate(plate);
 }
 
-export function draftAfterLookup(draft: RateDraft, query: string): RateDraft {
+export function draftAfterLookup(draft: RateDraft, query: string, restaurant = ''): RateDraft {
   if (!isUntouched(draft)) {
     if (query.trim() === '') return draft;
     const isAnother = looksLikeFullPlate(query) && !isAbout(draft, query);
     return { ...draft, lookedUp: isAnother ? query.trim() : '' };
   }
-  return looksLikeFullPlate(query) ? newDraft('driver', query.trim()) : newDraft(draft.kind);
+  if (looksLikeFullPlate(query)) return newDraft('driver', query.trim());
+  return restaurant === '' ? newDraft(draft.kind) : newDraft('restaurant', restaurant);
 }

@@ -3,6 +3,7 @@ import type { Reminder } from '../domain/reminders';
 import type { Answer } from '../reminders/reminderStore';
 import EntityRow from './EntityRow';
 import KindIcon from './KindIcon';
+import MarkGlyph from './MarkGlyph';
 import { VERDICTS } from './QuickRateSheet';
 import { relativeTime } from './relativeTime';
 import './ui.css';
@@ -49,7 +50,9 @@ export default function PendingBox({
                 aria-label={`Chấm ${v.label.toLowerCase()} cho ${r.label}`}
                 onClick={() => onAnswer(r, v.value)}
               >
-                <span aria-hidden="true">{v.mark}</span>
+                <span aria-hidden="true">
+                  <MarkGlyph mark={v.mark} />
+                </span>
                 {v.label}
               </button>
             ))}

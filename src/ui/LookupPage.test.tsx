@@ -333,3 +333,25 @@ describe('LookupPage, the dishes of a restaurant', () => {
     expect(screen.queryByTestId('empty-art')).not.toBeInTheDocument();
   });
 });
+
+describe('LookupPage, coming back from a record', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('does not report the lookup it came back to, but does report the next one', () => {
+    vi.useFakeTimers();
+    const onLookup = vi.fn<(target: LookupTarget) => void>();
+    const state = stateWith(met('driver', '59H123456', 'good'));
+    render(<LookupPage state={state} now={NOW} onLookup={onLookup} returningTo={{ query: '59H1-234.56', opened: '59H123456' }} />);
+    const box = screen.getByRole('searchbox');
+    expect(box).toHaveValue('59H1-234.56');
+    expect(box).not.toHaveFocus();
+    act(() => void vi.advanceTimersByTime(5000));
+    fireEvent.click(screen.getByTestId('entity-59H123456'));
+    expect(onLookup).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: '51A99999' } });
+    act(() => void vi.advanceTimersByTime(5000));
+    fireEvent.change(box, { target: { value: '59H1-234.56' } });
+    act(() => void vi.advanceTimersByTime(5000));
+    expect(onLookup.mock.calls.map(([target]) => target.key)).toEqual(['51A99999', '59H123456']);
+  });
+});

@@ -9,8 +9,11 @@ import './ui.css';
  */
 export default function PinGate({ pin, children }: { pin: string | null; children: ReactNode }) {
   const [typed, setTyped] = useState('');
+  const [entered, setEntered] = useState(false);
 
   if (pin === null || typed === pin) return <>{children}</>;
+
+  const isWrong = typed !== '' && (entered || typed.length >= pin.length);
 
   return (
     <div className="jx-app">
@@ -24,8 +27,19 @@ export default function PinGate({ pin, children }: { pin: string | null; childre
         type="password"
         inputMode="numeric"
         value={typed}
-        onChange={(e) => setTyped(e.target.value)}
+        onChange={(e) => {
+          setEntered(false);
+          setTyped(e.target.value);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') setEntered(true);
+        }}
       />
+      {isWrong && (
+        <p className="jx-sub" role="alert">
+          PIN chưa đúng.
+        </p>
+      )}
       <p className="jx-sub">PIN chỉ chặn người cầm máy, nó không mã hoá dữ liệu trong kho.</p>
       </div>
     </div>

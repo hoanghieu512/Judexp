@@ -430,3 +430,18 @@ describe('searchHits, the first word of a longer name', () => {
     expect(only('Phở Quán Mới', 'quán mới')).toEqual({ similar: false, target: 'pho quan moi' });
   });
 });
+
+describe('searchHits, names that only share a first word like "Quán"', () => {
+  const place = (name: string) => met('restaurant', restaurantKey(name), name);
+  const names = (st: State, q: string) => searchHits(st, q).map((h) => h.entity.labels[0]);
+
+  it('does not call "Quân Mập" close to "Quận 1"', () => {
+    const st = stateWith(place('Quân Mập'), place('Quận 1 Bistro'));
+    expect(names(st, 'Quận 1')).toEqual(['Quận 1 Bistro']);
+  });
+
+  it('still finds one behind a typo', () => {
+    expect(names(stateWith(place('Quân Mập Béo')), 'Quân Mập Bóe')).toEqual(['Quân Mập Béo']);
+    expect(names(stateWith(place('Phở Hòa Pasteur')), 'Phở Hòa Pastuer')).toEqual(['Phở Hòa Pasteur']);
+  });
+});

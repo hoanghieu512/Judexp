@@ -243,6 +243,16 @@ function sameFirstWordScore(q: Query, name: NameForms, asBare: number, asWritten
   return sure > 0 || best === 0 ? sure : LOOKALIKE_NAME;
 }
 
+function sharesOnlyFirstWord(q: Query, name: NameForms): boolean {
+  if (!q.first.looksGeneric || !name.first.looksGeneric) return false;
+  const [mine, theirs] = [wordsAfterFirst(q.bare), wordsAfterFirst(name.bare)];
+  return trigramSimilarity(trigrams(mine), trigrams(theirs)) < MIN_TRIGRAM_SIMILARITY;
+}
+
+function wordsAfterFirst(folded: string): string {
+  return folded.split(' ').slice(1).join(' ');
+}
+
 /**
  * A name scores its best way: bare against bare ("ba ghi" is the key of
  * "Quán Ba Ghi"), or as written against as written, so a generic prefix
@@ -256,6 +266,7 @@ function nameScore(q: Query, name: NameForms): number {
   );
   const score = sameFirstWordScore(q, name, asBare, asWritten);
   if (score > 0 || q.bare.length < MIN_PLATE_QUERY || name.bare === '') return score;
+  if (sharesOnlyFirstWord(q, name)) return 0;
   name.trigrams ??= trigrams(name.bare);
   const similarity = trigramSimilarity(q.trigrams, name.trigrams);
   return similarity >= MIN_TRIGRAM_SIMILARITY ? Math.round(TRIGRAM_MAX * similarity) : 0;

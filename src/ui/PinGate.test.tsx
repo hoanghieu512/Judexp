@@ -36,3 +36,36 @@ describe('PinGate', () => {
     expect(screen.getByText(/không mã hoá/i)).toBeInTheDocument();
   });
 });
+
+describe('PinGate, a wrong pin', () => {
+  const open = () => {
+    render(
+      <PinGate pin="1234">
+        <p>kho</p>
+      </PinGate>,
+    );
+    return screen.getByLabelText(/^pin$/i);
+  };
+  const type = (value: string) => fireEvent.change(screen.getByLabelText(/^pin$/i), { target: { value } });
+
+  it('is called wrong once it is as long as the real one, not while it is being typed', () => {
+    open();
+    type('111');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    type('1111');
+    expect(screen.getByRole('alert')).toHaveTextContent('PIN chưa đúng');
+    type('111');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('is called wrong on Enter, unless nothing was typed', () => {
+    const box = open();
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    type('12');
+    fireEvent.keyDown(box, { key: 'Enter' });
+    expect(screen.getByRole('alert')).toHaveTextContent('PIN chưa đúng');
+    type('123');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});

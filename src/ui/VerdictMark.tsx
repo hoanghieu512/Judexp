@@ -1,5 +1,6 @@
 import type { EntityColor } from '../domain/color';
 import type { Verdict } from '../domain/events';
+import MarkGlyph from './MarkGlyph';
 
 /**
  * What a mark can show: an entity's colour rolled up from its history, a
@@ -22,7 +23,7 @@ export default function VerdictMark({ color, glyph, label }: { color: MarkColor;
           <path d="M20 2 L38 34 H2 Z" />
         </svg>
       )}
-      {glyph}
+      <MarkGlyph mark={glyph} />
     </span>
   );
 }

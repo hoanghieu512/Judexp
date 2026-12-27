@@ -75,15 +75,31 @@ describe('EntityPage', () => {
     expect(rows.map((r) => r.dataset.verdict)).toEqual(['good', 'bad']);
   });
 
+  it('says nothing about names when the title is the only one', () => {
+    show(stateWith(met('pho ly', 'Phở Lý', 'good')), 'pho ly');
+    expect(screen.queryByText(/từng thấy tên/i)).not.toBeInTheDocument();
+  });
+
+  it('leaves the title out of the other names', () => {
+    const state = stateWith(met('pho ly', 'Phở Lý', 'good'), met('pho ly', 'PHỞ LÝ', 'good', { createdAt: '2026-10-14T12:00:00Z' }));
+    show(state, 'pho ly');
+    expect(screen.getByTestId('labels').textContent?.trim()).toBe('Từng thấy tên: PHỞ LÝ');
+  });
+
+  it('does not count the plate itself as a name of the driver', () => {
+    const driver = (label: string) => met('59H123456', label, 'good', { entityRef: { kind: 'driver', key: '59H123456', label } });
+    show(stateWith(driver('59H1-234.56'), driver('Nguyễn Văn Tâm')), '59H123456');
+    expect(screen.getByTestId('labels').textContent?.trim()).toBe('Từng thấy tên: Nguyễn Văn Tâm');
+  });
+
   it('lists every label the entity has ever had', () => {
     const state = stateWith(
       met('bun bo hue 14', 'Bún Bò Cô Ba', 'good'),
       met('bun bo hue 14', 'Bún Bò Huế 14', 'good', { createdAt: '2026-10-14T12:00:00Z' }),
     );
     show(state, 'bun bo hue 14');
-    const labels = screen.getByTestId('labels');
-    expect(labels).toHaveTextContent('Bún Bò Cô Ba');
-    expect(labels).toHaveTextContent('Bún Bò Huế 14');
+    expect(screen.getByTestId('entity-title')).toHaveTextContent('Bún Bò Huế 14');
+    expect(screen.getByTestId('labels')).toHaveTextContent('Bún Bò Cô Ba');
   });
 
   it('asks about a nearby similar place and writes nothing on its own', () => {

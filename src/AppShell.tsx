@@ -19,7 +19,9 @@ import { eventFromAnswer, settleAnswers, type Identity } from './reminders/settl
 import { remember, SAME_MEETING_MS, stillPending, type LookupTarget, type Reminder } from './domain/reminders';
 import { displayName } from './domain/displayName';
 import { mergeCandidates, pairId } from './domain/merge';
-import { emptyState, survivingKey, type State } from './domain/reduce';
+import { looksLikeFullPlate } from './domain/keys';
+import { emptyState, survivingKey, type Entity, type State } from './domain/reduce';
+import { nameToRate, restaurantLookedUp } from './search/restaurantLookup';
 import {
   addNotSame,
   getAuthor,
@@ -105,7 +107,21 @@ function khoNotChanged(err: unknown, current: string): string {
   return `Chưa đổi được kho: ${reason}. Vẫn đang dùng kho ${current}.`;
 }
 
-type View = { name: 'lookup' } | { name: 'rate' } | { name: 'entity'; key: string } | { name: 'settings' };
+interface LookupPlace {
+  query: string;
+  opened: string;
+  scroll: number;
+}
+
+type View =
+  | { name: 'lookup'; returningTo?: LookupPlace }
+  | { name: 'rate' }
+  | { name: 'entity'; key: string; from: LookupPlace }
+  | { name: 'settings' };
+
+function plateOf(driver: Entity): string {
+  return driver.labels.filter(looksLikeFullPlate).at(-1) ?? driver.key;
+}
 
 function isSameView(a: View, b: View): boolean {
   return a.name === b.name && (a.name !== 'entity' || b.name !== 'entity' || a.key === b.key);
@@ -169,8 +185,10 @@ export default function AppShell({
   }, []);
   useEffect(() => blockStraySecondTaps(document), []);
   useLayoutEffect(() => {
-    if (shell.current) shell.current.scrollTop = 0;
+    const returningTo = view.name === 'lookup' ? view.returningTo : undefined;
+    if (shell.current) shell.current.scrollTop = returningTo?.scroll ?? 0;
     if (view.name !== 'lookup') query.current = '';
+    if (returningTo) query.current = returningTo.query;
   }, [view]);
   const [notSame, setNotSame] = useState<string[]>([]);
   const [newRestaurant, setNewRestaurant] = useState<string | null>(null);
@@ -578,7 +596,7 @@ export default function AppShell({
 
         // From here the rating is in the kho. Whatever fails next must not read
         // as "not written", or the second tap writes the same ride twice.
-        if (isRating && draft.current.newPlaceKey === ratedDraft) draft.current = newDraft();
+        if (isRating && draft.current.newPlaceKey === ratedDraft) draft.current = newDraft(event.entityRef?.kind);
         setView((current) => (isSameView(current, view) ? { name: 'lookup' } : current));
         if (openEvents.current === dirs.events) {
           if (event.type === 'merge') setNewRestaurant(null);
@@ -660,9 +678,12 @@ export default function AppShell({
   }
 
   const openRating = () => {
-    if (view.name === 'lookup') draft.current = draftAfterLookup(draft.current, query.current);
+    if (view.name === 'lookup') {
+      draft.current = draftAfterLookup(draft.current, query.current, restaurantLookedUp(state, query.current));
+    }
     const opened = view.name === 'entity' ? state.entities.get(view.key) : undefined;
-    if (opened?.kind === 'driver') draft.current = draftAfterLookup(draft.current, displayName(opened));
+    if (opened?.kind === 'driver') draft.current = draftAfterLookup(draft.current, plateOf(opened));
+    if (opened?.kind === 'restaurant') draft.current = draftAfterLookup(draft.current, displayName(opened), nameToRate(opened));
     setView({ name: 'rate' });
   };
   const openLookup = () => setView({ name: 'lookup' });
@@ -688,7 +709,14 @@ export default function AppShell({
         <LookupPage
           state={state}
           now={now}
-          onOpen={(key) => setView({ name: 'entity', key })}
+          returningTo={view.returningTo}
+          onOpen={(key) =>
+            setView({
+              name: 'entity',
+              key,
+              from: { query: query.current, opened: key, scroll: shell.current?.scrollTop ?? 0 },
+            })
+          }
           onLookup={onLookup}
           reminders={pending}
           onAnswer={answerReminder}
@@ -722,7 +750,7 @@ export default function AppShell({
           onSave={save}
           notSame={notSame}
           onNotSame={rememberNotSame}
-          onBack={openLookup}
+          onBack={() => setView({ name: 'lookup', returningTo: view.from })}
         />
       )}
 

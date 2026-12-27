@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { newEncounter, type EntityKind, type Geo, type JudexpEvent, type Verdict } from '../domain/events';
 import { displayName } from '../domain/displayName';
-import { couldBePlate, dishKey, foldName, looksLikePlate, normalizePlate, restaurantKey } from '../domain/keys';
+import { couldBePlate, dishKey, foldName, looksLikeFullPlate, looksLikePlate, normalizePlate, restaurantKey } from '../domain/keys';
 import { restaurantsIn, sameNameRestaurants } from '../domain/restaurants';
 import { emptyState, instant, type Entity, type State } from '../domain/reduce';
 import { searchEntities } from '../search/fuzzy';
@@ -9,6 +9,7 @@ import { entityColor, meetingCount } from '../domain/color';
 import { tagsFor } from '../domain/tags';
 import { COLOR_LABELS } from './EntityRow';
 import KindIcon from './KindIcon';
+import MarkGlyph from './MarkGlyph';
 import { isUntouched, newDraft, tagsOf, withoutTag, withTag, type RateDraft } from './rateDraft';
 import { clockTime, relativeTime } from './relativeTime';
 import './ui.css';
@@ -44,6 +45,7 @@ const MAX_NOTE_SHOWN = 40;
  */
 function keyFor(kind: EntityKind, raw: string, placeKey: string, keyOfRestaurant: string): string {
   if (kind === 'driver') return looksLikePlate(raw) ? normalizePlate(raw) : '';
+  if (looksLikeFullPlate(raw)) return '';
   if (kind === 'restaurant') return restaurantKey(raw);
   if (kind === 'dish') return dishKey(keyOfRestaurant, raw);
   return raw.trim() === '' ? '' : placeKey;
@@ -133,13 +135,16 @@ export default function QuickRateSheet({
   const restaurants = useMemo(() => restaurantsIn(state), [state]);
   const typedRestaurantKey = restaurantKey(restaurant);
   const sameRestaurants = kind === 'dish' ? sameNameRestaurants(restaurants, restaurant) : [];
-  const keyOfRestaurant = pickedRestaurant || (sameRestaurants.length > 0 ? '' : typedRestaurantKey);
-  const key = keyFor(kind, raw, placeKey, keyOfRestaurant);
   const likeRestaurants =
-    kind === 'dish' && pickedRestaurant === ''
+    kind === 'dish' && (pickedRestaurant === '' || pickedRestaurant === typedRestaurantKey)
       ? searchEntities(restaurants, restaurant).slice(0, MAX_RESTAURANTS_OFFERED)
       : [];
   const offered = sameRestaurants.length > 0 ? sameRestaurants : likeRestaurants;
+  const mustPick =
+    kind === 'dish' && typedRestaurantKey !== '' && offered.length > 0 && !restaurants.entities.has(typedRestaurantKey);
+  const keyOfRestaurant = pickedRestaurant || (mustPick ? '' : typedRestaurantKey);
+  const key = keyFor(kind, raw, placeKey, keyOfRestaurant);
+  const isPlateAsName = kind !== 'driver' && looksLikeFullPlate(raw);
   const isAsking = lookedUp !== '';
   const canSave = verdict !== null && key !== '' && !isAsking;
   const notAPlate = kind === 'driver' && !couldBePlate(raw);
@@ -150,6 +155,7 @@ export default function QuickRateSheet({
   ].join(', ');
 
   function missingName(): string {
+    if (isPlateAsName) return FIELD_LABEL[kind].toLowerCase();
     if (kind === 'dish' && foldName(raw) !== '') return 'quán có món này';
     if (samePlaces.length > 0) return 'địa điểm cũ hay nơi khác';
     return FIELD_LABEL[kind].toLowerCase();
@@ -247,6 +253,17 @@ export default function QuickRateSheet({
         </div>
       )}
 
+      {isPlateAsName && (
+        <div>
+          <p className="jx-sub">Chữ này giống biển số xe. Chọn đúng loại ở trên rồi lưu.</p>
+          {!fixedKind && (
+            <button type="button" className="jx-tag" onClick={() => change({ kind: 'driver', pickedPlace: '' })}>
+              Đây là xe
+            </button>
+          )}
+        </div>
+      )}
+
       {samePlaces.length > 0 && (
         <div>
           <p className="jx-sub">Đã có địa điểm tên này. Chấm tiếp vào đó, hay là nơi khác?</p>
@@ -289,7 +306,7 @@ export default function QuickRateSheet({
               change({ restaurant: e.target.value, pickedRestaurant: '' });
             }}
           />
-          {sameRestaurants.length > 0 && (
+          {mustPick && (
             <p className="jx-sub">Đã có quán tên gần như vậy. Món này ở quán đó, hay ở quán khác?</p>
           )}
           {offered.length > 0 && (
@@ -306,7 +323,7 @@ export default function QuickRateSheet({
                   {displayName(known)}
                 </button>
               ))}
-              {sameRestaurants.length > 0 && (
+              {mustPick && (
                 <button
                   type="button"
                   className="jx-tag"
@@ -314,7 +331,7 @@ export default function QuickRateSheet({
                   aria-pressed={pickedRestaurant === typedRestaurantKey}
                   onClick={() => change({ pickedRestaurant: typedRestaurantKey })}
                 >
-                  Quán khác, gần trùng tên
+                  {sameRestaurants.length > 0 ? 'Quán khác, gần trùng tên' : 'Quán khác'}
                 </button>
               )}
             </div>
@@ -347,7 +364,9 @@ export default function QuickRateSheet({
             aria-pressed={verdict === v.value}
             onClick={() => change({ verdict: v.value })}
           >
-            <span aria-hidden="true">{v.mark}</span>
+            <span aria-hidden="true">
+              <MarkGlyph mark={v.mark} />
+            </span>
             {v.label}
           </button>
         ))}

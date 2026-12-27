@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { entityColor } from '../domain/color';
 import { displayName } from '../domain/displayName';
+import { normalizePlate } from '../domain/keys';
 import { COLOR_LABELS, COLOR_MARKS } from './EntityRow';
 import { mergeCandidates, pairId } from '../domain/merge';
 import { newEncounter, type JudexpEvent, type Verdict } from '../domain/events';
@@ -62,6 +63,11 @@ export default function EntityPage({
 
   const encounters = [...entity.encounters].sort((a, b) => instant(b.happenedAt) - instant(a.happenedAt));
 
+  const title = entity.kind === 'driver' ? entityKey : displayName(entity);
+  const otherNames = entity.labels.filter((label) =>
+    entity.kind === 'driver' ? normalizePlate(label) !== entityKey : label.trim() !== title,
+  );
+
   /** Corrections are new events; the file already written is never touched. */
   function amend(targetEventId: string, verdict: Verdict) {
     onSave({
@@ -107,12 +113,15 @@ export default function EntityPage({
         <KindIcon kind={entity.kind} size={40} />
         <span className="jx-row-text">
           <span className={entity.kind === 'driver' ? 'jx-plate' : 'jx-name'} data-testid="entity-title">
-            {entity.kind === 'driver' ? entityKey : displayName(entity)}
+            {title}
           </span>
-          <span className="jx-sub" data-testid="labels">
-            {' '}
-            {entity.restaurantLabel && `ở ${entity.restaurantLabel}. `}Từng thấy tên: {entity.labels.join(', ') || 'chưa có tên'}
-          </span>
+          {(entity.restaurantLabel || otherNames.length > 0) && (
+            <span className="jx-sub" data-testid="labels">
+              {' '}
+              {entity.restaurantLabel && `ở ${entity.restaurantLabel}. `}
+              {otherNames.length > 0 && `Từng thấy tên: ${otherNames.join(', ')}`}
+            </span>
+          )}
         </span>
         <VerdictMark
           color={entityColor(entity)}

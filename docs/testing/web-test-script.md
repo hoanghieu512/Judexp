@@ -44,7 +44,7 @@ PHẦN 3. SỬA VÀ GỘP
 17. Tra "ba ghi", mở "Quán Cơm Tấm Ba Ghi". Đúng: app hỏi "Có phải cùng một quán không: Cơm tấm Ba Ghi Q7?". Bấm "Đúng, gộp lại" rồi tra lại "ba ghi". Đúng: còn một quán, 3 lần gặp, tên hiện là "Quán Cơm Tấm Ba Ghi".
 
 PHẦN 4. CÁC TRẠNG THÁI KHÁC (thêm phần sau vào cuối link)
-18. ?pin=1234. Đúng: app hỏi PIN. Nhập 1111 không vào được, nhập 1234 vào được.
+18. ?pin=1234. Đúng: app hỏi PIN. Nhập 1111 thì app báo PIN chưa đúng, nhập 1234 vào được.
 19. ?empty=1&noremind=1. Đúng: không có dòng dữ liệu nào, app không báo lỗi.
 20. ?nokho=1&sync=none. Đúng: hiện "Chưa chọn kho". Bấm "Chọn folder kho" thì vào màn Tra cứu.
 21. ?sync=offline, vào "Cài đặt". Đúng: hiện "Chưa thấy Atomman".
@@ -78,6 +78,12 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 46. ?empty=1&noremind=1. Chấm địa điểm "Công viên Hoa" (Tốt, ghi chú "Thủ Đức"), chấm lại tên đó (Tốt, ghi chú "Quận 1"), chọn "Địa điểm khác, trùng tên", "Lưu". Chấm tên đó lần thứ ba. Đúng: hai lựa chọn khác nhau, mỗi cái kèm ghi chú của nó.
 47. ?sync=offline, vào "Cài đặt", bấm "Lưu và kiểm tra kết nối". Đúng: thấy "Chưa thấy Atomman" kèm giờ kiểm tra ngay dưới nút.
 48. ?noremind=1. Chấm nhanh biển 51F-777.77, bấm "Xấu", cuộn xuống bấm "Xóa nháp". Đúng: app hỏi lại, chữ vẫn còn. Bấm "Xóa hết". Đúng: form trống.
+49. ?noremind=1. Gõ "phở", mở "Phở Hòa Pasteur", bấm "Quay lại". Đúng: ô tìm vẫn ghi "phở". Xóa trống ô tìm, cuộn xuống cuối "Gặp gần đây", mở dòng cuối rồi bấm "Quay lại". Đúng: danh sách vẫn ở chỗ vừa cuộn.
+50. ?noremind=1. Chấm nhanh quán "Phở Lý" (Tốt), "Lưu", bấm lại "Chấm nhanh". Đúng: loại "Quán" đang được chọn. Gõ 59H1-234.56, bấm "Tốt". Đúng: "Lưu" chưa bấm được, app nói chữ này giống biển số xe. Bấm "Đây là xe". Đúng: "Lưu" bấm được.
+51. ?noremind=1. Tra "pasteur", bấm "Chấm nhanh". Đúng: loại "Quán", tên "Phở Hòa Pasteur" đã điền. Về Tra cứu, tra "Bún Chả Obama", bấm "Chấm nhanh". Đúng: tên "Bún Chả Obama" đã điền.
+52. ?noremind=1. Mở "Phở Hòa Pasteur". Đúng: không có dòng "Từng thấy tên". Mở Quán Đức Lợi. Đúng: dòng đó chỉ ghi tên khác với tiêu đề.
+53. Gõ "Quận 1". Đúng: có Quận 1 Bistro, không có Quân Mập.
+54. ?noremind=1. Chấm món "Phở bò" (Tốt), gõ quán "Phở Hòa". Đúng: app hỏi, "Lưu" chưa bấm được. Bấm "Quán khác". Đúng: "Lưu" bấm được.
 
 PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
@@ -92,7 +98,7 @@ Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu l�
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 48 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Bảng 54 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
 Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì
