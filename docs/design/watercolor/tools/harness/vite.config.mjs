@@ -24,8 +24,8 @@ function webTestPage(version) {
             attrs: {
               id: 'web-test-badge',
               style:
-                'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:99999;pointer-events:none;' +
-                'padding:3px 10px;border-radius:999px;background:#1a1714;color:#f7eedb;font:12px/1.4 system-ui;white-space:nowrap',
+                'position:fixed;left:50%;bottom:0;transform:translateX(-50%);z-index:99999;pointer-events:none;' +
+                'padding:0 8px;border-radius:6px 6px 0 0;background:#1a1714;color:#f7eedb;font:10px/1.4 system-ui;white-space:nowrap',
             },
             children: `Bản thử ${version}, dữ liệu giả`,
             injectTo: 'body',

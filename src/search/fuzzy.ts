@@ -209,10 +209,14 @@ function restaurantNamesOf(dish: Entity): NameForms[] {
   return [formsOfRestaurantKey(restaurantOfDish(dish.key)), ...label];
 }
 
+function isLeftover(state: State, entity: Entity): boolean {
+  return entity.mergedInto !== undefined && !state.entities.has(entity.mergedInto);
+}
+
 function prepared(state: State): Prepared[] {
   let list = preparedByState.get(state);
   if (!list) {
-    list = [...state.entities.values()].map((entity) => ({
+    list = [...state.entities.values()].filter((entity) => !isLeftover(state, entity)).map((entity) => ({
       entity,
       plate: entity.kind === 'driver' ? fold(entity.key) : undefined,
       names: namesOf(entity),

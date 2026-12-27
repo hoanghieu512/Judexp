@@ -147,11 +147,81 @@ describe('EntityPage, correcting what is already written', () => {
     const e = met('bun bo hue 14', 'Bún Bò Huế 14', 'good');
     const { onSave } = show(stateWith(e), 'bun bo hue 14');
     fireEvent.click(screen.getAllByTestId('encounter')[0]);
-    fireEvent.click(screen.getByRole('button', { name: /^xấu$/i }));
+    click('Chấm xấu');
+    expect(onSave).not.toHaveBeenCalled();
+    click('Lưu');
     const event = onSave.mock.calls[0][0];
     expect(event.type).toBe('amend');
     expect(event.targetEventId).toBe(e.eventId);
     expect(event.verdict).toBe('bad');
+    expect(event).not.toHaveProperty('tags');
+    expect(event).not.toHaveProperty('note');
+  });
+
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const type = (label: RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const rated = () => met('bun bo hue 14', 'Bún Bò Huế 14', 'bad', { tags: ['mặn', 'ít bún'], note: 'đợi 40 phút' });
+
+  it('corrects the tags and the note along with the verdict', () => {
+    const e = rated();
+    const { onSave } = show(stateWith(e), 'bun bo hue 14');
+    fireEvent.click(screen.getByTestId('encounter'));
+    expect(screen.getByRole('button', { name: 'Chấm xấu' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('đợi 40 phút');
+    click('Chấm tốt');
+    click('mặn');
+    click('ít bún');
+    click('ngon');
+    type(/tag riêng/i, 'nước trong');
+    type(/ghi chú/i, '');
+    click('Lưu');
+    const saved = onSave.mock.calls[0][0];
+    expect(saved).toMatchObject({ verdict: 'good', tags: ['ngon', 'nước trong'], note: '' });
+    const [after] = applyEvents(emptyState(), [e, saved]).entities.get('bun bo hue 14')!.encounters;
+    expect(after).toMatchObject({ verdict: 'good', tags: ['ngon', 'nước trong'], note: '' });
+  });
+
+  it('has nothing to save until something differs', () => {
+    show(stateWith(rated()), 'bun bo hue 14');
+    fireEvent.click(screen.getByTestId('encounter'));
+    const save = screen.getByRole('button', { name: 'Lưu' });
+    expect(save).toBeDisabled();
+    click('ngon');
+    expect(save).toBeEnabled();
+    click('ngon');
+    expect(save).toBeDisabled();
+    click('Thôi');
+    expect(screen.queryByLabelText(/ghi chú/i)).not.toBeInTheDocument();
+  });
+
+  it('adds tags to a meeting that was never rated without rating it', () => {
+    const { onSave } = show(stateWith(met('bun bo hue 14', 'Bún Bò Huế 14', null)), 'bun bo hue 14');
+    fireEvent.click(screen.getByTestId('encounter'));
+    click('ngon');
+    click('Lưu');
+    expect(onSave.mock.calls[0][0]).toMatchObject({ type: 'amend', tags: ['ngon'] });
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('verdict');
+  });
+
+  it('deletes a meeting only after asking, and says when the record goes with it', () => {
+    const first = rated();
+    const { onSave } = show(stateWith(first), 'bun bo hue 14');
+    fireEvent.click(screen.getByTestId('encounter'));
+    click('Xóa lần gặp này');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.getByText(/lần gặp duy nhất/i)).toBeInTheDocument();
+    click('Xóa');
+    const event = onSave.mock.calls[0][0];
+    expect(event).toMatchObject({ type: 'tombstone', targetEventId: first.eventId, entityRef: null });
+    expect(event.verdict).toBeUndefined();
+  });
+
+  it('does not speak of losing the record while other meetings remain', () => {
+    show(stateWith(rated(), met('bun bo hue 14', 'Bún Bò Huế 14', 'good')), 'bun bo hue 14');
+    fireEvent.click(screen.getAllByTestId('encounter')[0]);
+    click('Xóa lần gặp này');
+    expect(screen.getByText(/không lấy lại được/i)).toBeInTheDocument();
+    expect(screen.queryByText(/lần gặp duy nhất/i)).not.toBeInTheDocument();
   });
 
   it('offers to undo a merge and writes a tombstone on the merge event', () => {

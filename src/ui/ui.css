@@ -207,6 +207,8 @@ html, body, #root { height: 100%; }
   color: var(--jx-chip-text);
 }
 
+button.jx-tag { min-height: var(--jx-touch-tag); }
+
 /* Doodle lines: the not-met answer, the boot screen, an empty screen. */
 .jx-empty {
   color: var(--jx-text-dim);
@@ -321,6 +323,23 @@ html, body, #root { height: 100%; }
 
 .jx-add-tag { flex: none; white-space: nowrap; min-height: var(--jx-touch-min); }
 .jx-back { align-self: flex-start; min-height: var(--jx-touch-min); padding: 0 var(--jx-space-4); }
+
+.jx-centered { justify-content: center; }
+
+.jx-save-bar {
+  position: sticky;
+  bottom: calc(-1 * var(--jx-space-6));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-1);
+  margin: 0 calc(-1 * var(--jx-space-4));
+  padding: var(--jx-space-2) var(--jx-space-4) var(--jx-space-4);
+  background: var(--jx-bg);
+}
+
+.jx-save-bar .jx-sub { margin: 0; }
+.jx-form .jx-search { scroll-margin-bottom: 128px; }
 
 .jx-save {
   justify-content: center;

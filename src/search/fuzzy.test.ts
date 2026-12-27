@@ -445,3 +445,13 @@ describe('searchHits, names that only share a first word like "Quán"', () => {
     expect(names(stateWith(place('Phở Hòa Pasteur')), 'Phở Hòa Pastuer')).toEqual(['Phở Hòa Pasteur']);
   });
 });
+
+describe('searchHits, after the last meeting was deleted', () => {
+  it('does not find a name merged into a record that is gone', () => {
+    const rating = met('restaurant', 'quán ngon', 'Quán Ngon');
+    const folded = met('restaurant', 'quán ngon', undefined, { type: 'merge', fromKey: 'ngon', intoKey: 'quán ngon', entityRef: null });
+    const removal = met('restaurant', 'quán ngon', undefined, { type: 'tombstone', targetEventId: rating.eventId, entityRef: null });
+    expect(keys(stateWith(rating, folded), 'ngon')).toEqual(['quán ngon']);
+    expect(keys(stateWith(rating, folded, removal), 'ngon')).toEqual([]);
+  });
+});

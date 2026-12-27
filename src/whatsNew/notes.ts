@@ -5,6 +5,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     version: '0.3.2',
     date: '27/12/2026',
     items: [
+      { kind: 'new', text: 'Bấm vào một lần gặp cũ là sửa được cả điểm, tag lẫn ghi chú. Ghi nhầm thì xóa được lần đó.' },
       { kind: 'fix', text: 'Lỡ bấm hai lần vào Lưu không còn ghi thành hai lần gặp. Bấm hai lần ở "Chờ chấm" cũng không chấm lây sang xe bên dưới.' },
       { kind: 'fix', text: 'Gõ tên quán mà quên đổi từ Xe sang Quán thì app nhắc và chuyển giúp, không lưu nhầm thành một chiếc xe nữa.' },
       { kind: 'fix', text: 'Tên quán có thêm hình như ☕ hay ❤ không còn bị tách thành quán khác.' },
@@ -13,7 +14,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       { kind: 'improve', text: 'Đang chấm dở mà qua màn khác, quay lại chữ vẫn còn, đổi loại cũng không mất tag. Vừa tra xe hay quán nào thì Chấm nhanh điền sẵn cho.' },
       { kind: 'improve', text: 'Tag riêng hiện ra ngay khi thêm, chạm vào là bỏ. Tag gõ rồi mà quên bấm "Thêm tag" vẫn được lưu.' },
       { kind: 'improve', text: 'Hồ sơ mở ra từ đầu trang, ghi đúng tên quán và món. Bấm "Quay lại" thì về đúng chỗ đang xem.' },
-      { kind: 'improve', text: 'Nút Lưu sáng lên khi bấm được, chưa bấm được thì app nói còn thiếu gì.' },
+      { kind: 'improve', text: 'Nút Lưu luôn nằm ở đáy màn, sáng lên khi bấm được, chưa bấm được thì app nói còn thiếu gì.' },
     ],
   },
   {

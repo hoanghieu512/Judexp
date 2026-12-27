@@ -4,8 +4,9 @@ import { displayName } from '../domain/displayName';
 import { normalizePlate } from '../domain/keys';
 import { COLOR_LABELS, COLOR_MARKS } from './EntityRow';
 import { mergeCandidates, pairId } from '../domain/merge';
-import { newEncounter, type JudexpEvent, type Verdict } from '../domain/events';
+import { newEncounter, type JudexpEvent } from '../domain/events';
 import { instant, type State } from '../domain/reduce';
+import MeetingEditor, { type MeetingChanges } from './MeetingEditor';
 import MergePrompt from './MergePrompt';
 import { relativeTime } from './relativeTime';
 import VerdictMark from './VerdictMark';
@@ -69,15 +70,24 @@ export default function EntityPage({
   );
 
   /** Corrections are new events; the file already written is never touched. */
-  function amend(targetEventId: string, verdict: Verdict) {
+  function amend(targetEventId: string, changes: MeetingChanges) {
     onSave({
       ...newEncounter({ author, device }),
       type: 'amend',
       targetEventId,
-      verdict,
+      ...changes,
       entityRef: null,
     });
-    setEditing(null);
+  }
+
+  function hideEvent(targetEventId: string) {
+    onSave({
+      ...newEncounter({ author, device }),
+      type: 'tombstone',
+      targetEventId,
+      entityRef: null,
+      verdict: undefined,
+    });
   }
 
   /** Undoing a merge is tombstoning the merge event, exactly as §14 says. */
@@ -86,13 +96,7 @@ export default function EntityPage({
       .reverse()
       .find((e) => e.type === 'merge' && e.fromKey === entityKey);
     if (!mergeEvent) return;
-    onSave({
-      ...newEncounter({ author, device }),
-      type: 'tombstone',
-      targetEventId: mergeEvent.eventId,
-      entityRef: null,
-      verdict: undefined,
-    });
+    hideEvent(mergeEvent.eventId);
   }
 
   function confirmMerge(fromKey: string) {
@@ -174,19 +178,14 @@ export default function EntityPage({
           </span>
         </button>
         {editing === enc.eventId && (
-          <div className="jx-verdicts">
-            {(['good', 'ok', 'bad'] as Verdict[]).map((v) => (
-              <button
-                key={v}
-                type="button"
-                className="jx-verdict"
-                data-color={v}
-                onClick={() => amend(enc.eventId, v)}
-              >
-                {v === 'good' ? 'Tốt' : v === 'ok' ? 'Ổn' : 'Xấu'}
-              </button>
-            ))}
-          </div>
+          <MeetingEditor
+            meeting={enc}
+            kind={entity.kind}
+            isOnlyOne={encounters.length === 1}
+            onSave={(changes) => amend(enc.eventId, changes)}
+            onDelete={() => hideEvent(enc.eventId)}
+            onClose={() => setEditing(null)}
+          />
         )}
         </div>
       ))}

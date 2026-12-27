@@ -507,7 +507,7 @@ export default function AppShell({
     if (event.type === 'encounter' && event.entityRef) {
       return { kind: event.entityRef.kind, keys: [event.entityRef.key] };
     }
-    if (event.type === 'amend') {
+    if (event.type === 'amend' && event.verdict !== undefined) {
       const amended = [...state.entities.values()].find((e) =>
         e.encounters.some((enc) => enc.eventId === event.targetEventId),
       );

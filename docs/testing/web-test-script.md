@@ -40,7 +40,7 @@ PHẦN 2. CHẤM VÀ NHẮC
 15. Trong "Chờ chấm", bấm "Tốt" ở 51F-990.01. Đúng: nhắc biến mất, 51F99001 có ✔ trong "Gặp gần đây".
 
 PHẦN 3. SỬA VÀ GỘP
-16. Tra 51G88812, bấm vào kết quả, bấm vào lần gặp trên cùng, chọn "Tốt". Đúng: tra lại 51G88812 thì dấu ✕ đổi thành ✔.
+16. Tra 51G88812, bấm vào kết quả, bấm vào lần gặp trên cùng, chọn "Tốt", bấm "Lưu". Đúng: tra lại 51G88812 thì dấu ✕ đổi thành ✔.
 17. Tra "ba ghi", mở "Quán Cơm Tấm Ba Ghi". Đúng: app hỏi "Có phải cùng một quán không: Cơm tấm Ba Ghi Q7?". Bấm "Đúng, gộp lại" rồi tra lại "ba ghi". Đúng: còn một quán, 3 lần gặp, tên hiện là "Quán Cơm Tấm Ba Ghi".
 
 PHẦN 4. CÁC TRẠNG THÁI KHÁC (thêm phần sau vào cuối link)
@@ -84,6 +84,9 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 52. ?noremind=1. Mở "Phở Hòa Pasteur". Đúng: không có dòng "Từng thấy tên". Mở Quán Đức Lợi. Đúng: dòng đó chỉ ghi tên khác với tiêu đề.
 53. Gõ "Quận 1". Đúng: có Quận 1 Bistro, không có Quân Mập.
 54. ?noremind=1. Chấm món "Phở bò" (Tốt), gõ quán "Phở Hòa". Đúng: app hỏi, "Lưu" chưa bấm được. Bấm "Quán khác". Đúng: "Lưu" bấm được.
+55. ?noremind=1. Màn 360 x 740, mở "Chấm nhanh". Đúng: nút "Lưu" luôn nằm sát đáy khi cuộn lên xuống. Bấm vào ô Ghi chú. Đúng: ô không bị thanh Lưu che.
+56. ?noremind=1. Tra 51G88812, mở kết quả, bấm lần gặp trên cùng. Đúng: "Lưu" chưa bấm được. Bỏ tag "chạy ẩu", thêm tag "đúng giờ", sửa ghi chú thành "lần này êm", bấm "Lưu" rồi mở lại. Đúng: lần gặp đó mang tag và ghi chú mới, dấu ✕ không đổi.
+57. ?noremind=1. Tra 51G88812, mở kết quả, bấm một lần gặp, bấm "Xóa lần gặp này". Đúng: app hỏi lại. Bấm "Giữ lại". Đúng: không mất gì. Xóa lần lượt đến lần cuối. Đúng: ở lần cuối app báo hồ sơ mất theo; xóa xong thì tra lại không còn xe này.
 
 PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
@@ -98,7 +101,7 @@ Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu l�
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 54 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Bảng 57 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
 Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì

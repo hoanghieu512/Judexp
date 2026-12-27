@@ -639,3 +639,14 @@ describe('QuickRateSheet, a plate typed as a name', () => {
     expect(onSave.mock.calls[0][0].entityRef).toMatchObject({ kind: 'driver', key: '59H123456' });
   });
 });
+
+describe('QuickRateSheet, the pinned bar', () => {
+  it('holds what is missing and the save button, and nothing that deletes', () => {
+    setup();
+    fireEvent.change(screen.getByLabelText(/ghi chú/i), { target: { value: 'xe thơm' } });
+    const bar = document.querySelector('.jx-save-bar') as HTMLElement;
+    expect(bar).toContainElement(saveButton());
+    expect(bar).toContainElement(screen.getByTestId('missing'));
+    expect(bar).not.toContainElement(screen.getByRole('button', { name: 'Xóa nháp' }));
+  });
+});

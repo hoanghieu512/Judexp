@@ -1,24 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { newEncounter, type EntityKind, type Geo, type JudexpEvent, type Verdict } from '../domain/events';
+import { newEncounter, type EntityKind, type Geo, type JudexpEvent } from '../domain/events';
 import { displayName } from '../domain/displayName';
 import { couldBePlate, dishKey, foldName, looksLikeFullPlate, looksLikePlate, normalizePlate, restaurantKey } from '../domain/keys';
 import { restaurantsIn, sameNameRestaurants } from '../domain/restaurants';
 import { emptyState, instant, type Entity, type State } from '../domain/reduce';
 import { searchEntities } from '../search/fuzzy';
 import { entityColor, meetingCount } from '../domain/color';
-import { tagsFor } from '../domain/tags';
 import { COLOR_LABELS } from './EntityRow';
 import KindIcon from './KindIcon';
-import MarkGlyph from './MarkGlyph';
+import TagPicker from './TagPicker';
+import VerdictPicker from './VerdictPicker';
 import { isUntouched, newDraft, tagsOf, withoutTag, withTag, type RateDraft } from './rateDraft';
 import { clockTime, relativeTime } from './relativeTime';
 import './ui.css';
-
-export const VERDICTS: { value: Verdict; label: string; mark: string }[] = [
-  { value: 'good', label: 'Tốt', mark: '✔' },
-  { value: 'ok', label: 'Ổn', mark: '–' },
-  { value: 'bad', label: 'Xấu', mark: '✕' },
-];
 
 const FIELD_LABEL: Record<EntityKind, string> = {
   driver: 'Biển số',
@@ -126,7 +120,6 @@ export default function QuickRateSheet({
   const [geo, setGeo] = useState<Geo | null>(null);
   const [confirmingDrop, setConfirmingDrop] = useState(false);
 
-  const vocabulary = [...tagsFor(kind).good, ...tagsFor(kind).bad];
   const samePlaces = kind === 'place' ? placesNamed(state, raw) : [];
   const placeTexts = describePlaces(samePlaces, now ?? new Date());
   const isOffered = draft.pickedPlace === newPlaceKey || samePlaces.some((place) => place.key === draft.pickedPlace);
@@ -352,65 +345,34 @@ export default function QuickRateSheet({
         </div>
       )}
 
-      <div className="jx-verdicts">
-        {VERDICTS.map((v) => (
-          <button
-            key={v.value}
-            type="button"
-            className="jx-verdict"
-            data-color={v.value}
-            data-selected={verdict === v.value}
-            aria-label={`Chấm ${v.label.toLowerCase()}`}
-            aria-pressed={verdict === v.value}
-            onClick={() => change({ verdict: v.value })}
-          >
-            <span aria-hidden="true">
-              <MarkGlyph mark={v.mark} />
-            </span>
-            {v.label}
-          </button>
-        ))}
-      </div>
+      <VerdictPicker verdict={verdict} onPick={(value) => change({ verdict: value })} />
 
-      <div className="jx-tags">
-        {[...vocabulary, ...tags.filter((tag) => !vocabulary.includes(tag))].map((tag) => (
-          <button
-            key={tag}
-            type="button"
-            className="jx-tag"
-            data-selected={tags.includes(tag)}
-            aria-pressed={tags.includes(tag)}
-            onClick={() => toggle(tag)}
-          >
-            {tag}
-          </button>
-        ))}
-      </div>
-
-      <label className="jx-sub" htmlFor="jx-own-tag">
-        Tag riêng
-      </label>
-      <div className="jx-row">
-        <input id="jx-own-tag" className="jx-search" value={ownTag} onChange={(e) => change({ ownTag: e.target.value })} />
-        <button type="button" className="jx-tag jx-add-tag" onClick={() => setDraft((current) => ({ ...withTag(current, kind, ownTag.trim()), ownTag: '' }))}>
-          Thêm tag
-        </button>
-      </div>
+      <TagPicker
+        id="jx-own-tag"
+        kind={kind}
+        tags={tags}
+        onToggle={toggle}
+        ownTag={ownTag}
+        onOwnTag={(typed) => change({ ownTag: typed })}
+        onAddOwn={() => setDraft((current) => ({ ...withTag(current, kind, ownTag.trim()), ownTag: '' }))}
+      />
 
       <label className="jx-sub" htmlFor="jx-note">
         Ghi chú
       </label>
       <input id="jx-note" className="jx-search" value={note} onChange={(e) => change({ note: e.target.value })} />
 
-      {saving && <p className="jx-sub">Đang lưu...</p>}
-      {!saving && missing !== '' && (
-        <p className="jx-sub" data-testid="missing">
-          Còn thiếu: {missing}.
-        </p>
-      )}
-      <button type="button" className="jx-row jx-save" disabled={!canSave} onClick={save}>
-        Lưu
-      </button>
+      <div className="jx-save-bar">
+        {saving && <p className="jx-sub">Đang lưu...</p>}
+        {!saving && missing !== '' && (
+          <p className="jx-sub" data-testid="missing">
+            Còn thiếu: {missing}.
+          </p>
+        )}
+        <button type="button" className="jx-row jx-save" disabled={!canSave} onClick={save}>
+          Lưu
+        </button>
+      </div>
 
       {!isUntouched(draft) &&
         (confirmingDrop ? (

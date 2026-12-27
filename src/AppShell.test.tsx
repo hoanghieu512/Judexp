@@ -650,8 +650,25 @@ describe('AppShell, a rating clears the reminder it answers', () => {
     fireEvent.click(await screen.findByTestId('entity-59H123456'));
     await waitFor(() => expect(r.state.pending).toHaveLength(1));
     fireEvent.click((await screen.findAllByTestId('encounter'))[0]);
-    fireEvent.click(screen.getByRole('button', { name: /^tốt$/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
     await waitFor(() => expect(r.state.pending).toEqual([]));
+  });
+
+  it('but not after only the note of a past rating is corrected', async () => {
+    const { deps, files } = fakeKho();
+    const r = fakeReminders();
+    render(<AppShell deps={deps} prefs={khoPrefs()} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    await quickRate('59H1-234.56');
+    fireEvent.change(await screen.findByRole('searchbox'), { target: { value: '59H123456' } });
+    fireEvent.click(await screen.findByTestId('entity-59H123456'));
+    await waitFor(() => expect(r.state.pending).toHaveLength(1));
+    fireEvent.click((await screen.findAllByTestId('encounter'))[0]);
+    fireEvent.change(screen.getByLabelText(/ghi chú/i), { target: { value: 'đòi thêm 20k' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByRole('searchbox');
+    expect(files.size).toBe(2);
+    expect(r.state.pending).toHaveLength(1);
   });
 
   const tapped = (lookedUpAt: string): ReminderAnswer => ({
@@ -1096,7 +1113,8 @@ describe('AppShell, while the kho is still writing', () => {
     fireEvent.click(button(/tra cứu/i));
     fireEvent.click(screen.getByTestId(`entity-${key}`));
     fireEvent.click(screen.getByTestId('encounter'));
-    fireEvent.click(button('Xấu'));
+    fireEvent.click(button('Chấm xấu'));
+    fireEvent.click(button('Lưu'));
     await settled();
   }
 
@@ -1128,6 +1146,31 @@ describe('AppShell, while the kho is still writing', () => {
     kho.gates[1].pass();
     await screen.findByTestId('entity-51F77778');
     expect(kho.events().map((e) => e.type)).toEqual(['encounter', 'encounter', 'amend']);
+  });
+
+  it('keeps a correction on screen when it could not be written', async () => {
+    const kho = await open();
+    await rate('60B-123.45');
+    await screen.findByTestId('entity-60B12345');
+    kho.slowDown();
+    await correctToBad('60B12345');
+    kho.gates[0].fail();
+    await screen.findByText(/chưa ghi được/i);
+    expect(button('Chấm xấu')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Lưu')).toBeEnabled();
+  });
+
+  it('deletes a meeting by hiding it, and the record goes with the last one', async () => {
+    const kho = await open();
+    await rate('60B-123.45');
+    fireEvent.click(await screen.findByTestId('entity-60B12345'));
+    fireEvent.click(screen.getByTestId('encounter'));
+    fireEvent.click(button('Xóa lần gặp này'));
+    fireEvent.click(button('Xóa'));
+    await screen.findByRole('searchbox');
+    await waitFor(() => expect(screen.queryByTestId('entity-60B12345')).not.toBeInTheDocument());
+    const [rating, removal] = kho.events();
+    expect(removal).toMatchObject({ type: 'tombstone', targetEventId: rating.eventId });
   });
 
   it('keeps saying that one write failed when the next one goes through', async () => {

@@ -112,6 +112,7 @@
   /* Targets: thumb-sized, because this gets used while walking. */
   --jx-touch-min: 56px;
   --jx-touch-verdict: 88px;
+  --jx-touch-tag: 32px;
 
   --jx-content-max: 640px;
 

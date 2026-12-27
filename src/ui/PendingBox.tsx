@@ -4,7 +4,7 @@ import type { Answer } from '../reminders/reminderStore';
 import EntityRow from './EntityRow';
 import KindIcon from './KindIcon';
 import MarkGlyph from './MarkGlyph';
-import { VERDICTS } from './QuickRateSheet';
+import { VERDICTS } from './VerdictPicker';
 import { relativeTime } from './relativeTime';
 import './ui.css';
 

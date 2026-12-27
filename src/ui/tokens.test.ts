@@ -153,3 +153,18 @@ describe('rows and wide screens', () => {
     expect(rule('.jx-problem')).toMatch(/var\(--jx-content-max\)/);
   });
 });
+
+describe('the rating form on a small phone', () => {
+  it('makes tags that can be tapped taller than tags that are only read', () => {
+    expect(css).toMatch(/button\.jx-tag\s*{[^}]*min-height:\s*var\(--jx-touch-tag\)/);
+    expect(rule('.jx-tag')).not.toMatch(/min-height/);
+    expect(readFileSync('src/ui/theme/tokens.css', 'utf-8')).toMatch(/--jx-touch-tag:\s*32px/);
+  });
+
+  it('pins the save button to the bottom and keeps a focused field clear of it', () => {
+    expect(rule('.jx-save-bar')).toMatch(/position:\s*sticky/);
+    expect(rule('.jx-app')).toMatch(/padding-bottom:\s*var\(--jx-space-6\)/);
+    expect(rule('.jx-save-bar')).toMatch(/bottom:\s*calc\(-1 \* var\(--jx-space-6\)\)/);
+    expect(css).toMatch(/\.jx-form \.jx-search\s*{[^}]*scroll-margin-bottom/);
+  });
+});
