@@ -23,7 +23,7 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
   - **Hai địa điểm trùng tên, cùng điểm, cùng ngày phân biệt được** khi chấm: thêm ghi chú gần nhất (tối đa 40 ký tự), vẫn giống thì thêm giờ. Mục Gặp gần đây chưa đổi, hai dòng vẫn giống nhau.
   - **"Lưu và kiểm tra kết nối" báo kết quả ngay dưới nút**, kèm giờ kiểm tra để lần sau cùng kết quả vẫn thấy là đã kiểm.
   - Không sửa: Grok không thấy nhắc sau khi tra (ca 14, 30, 33). Không làm lại được: web chờ 4 giây có nhắc, UBS1 bấm Home ngay sau khi tra vẫn có nhắc. Xóa ô tìm trước 2,5 giây thì ra đúng triệu chứng đó, và đó là luật "không nhắc cho biển gõ dở". Chưa thử được với tab thật sự bị che.
-  - Đã kiểm: 611 Vitest (18 test mới), `tsc`, bản dựng web, ca 42 đến 48 trên Chromium ở 375 x 812. Chưa cài bản này lên máy thật.
+  - Đã kiểm: 611 Vitest (18 test mới), `tsc`, bản dựng web, ca 42 đến 48 trên Chromium ở 375 x 812. Máy thật: xem mục dưới.
 - **Đề xuất nhỏ từ ba bản kiểm thử đó (G3 đến G11)**:
   - **"Quay lại" giữ chữ tìm và chỗ cuộn**, không bật lại con trỏ ở ô tìm và không sinh nhắc lần nữa cho lần tra cũ. Bấm "Tra cứu" thì vẫn bắt đầu lại từ đầu.
   - **Chấm nhanh nhớ loại vừa chấm**, chỉ trong lúc app còn mở; biển vừa tra vẫn thắng. Vì vậy dễ gõ biển số vào ô tên quán hơn, nên chữ là một biển trọn vẹn thì không lưu được thành quán, món hay địa điểm, có nút "Đây là xe".
@@ -35,7 +35,7 @@ Quy ước một mục: chữ đậm nói chuyện gì thay đổi, rồi nguyê
   - **"Không đi" nằm một dòng** ở bề ngang 320, 360, 375 và 480 px. Ở 320 px ba nút chấm còn rộng 46 px, dưới mức chạm 56 px; ở 360 px là 59 px.
   - **Món ở quán có tên gần giống quán đã biết thì app hỏi**, có nút "Quán khác". Trước đó chỉ gợi ý, vẫn lưu thành quán mới.
   - Sửa thêm một thiếu sót của mục trên: mở hồ sơ xe có nhãn cuối là tên người thì app không nhận ra biển, nên không hỏi khi đang chấm dở xe khác.
-  - Đã kiểm: 631 Vitest (20 test mới), `tsc`, bản dựng web, ca 42 đến 54 trên Chromium. Chưa cài lên máy thật.
+  - Đã kiểm: 631 Vitest (20 test mới), `tsc`, bản dựng web, ca 42 đến 54 trên Chromium. Máy thật ngày 2026-12-27, bản `e5f6a0f`: UBS1 e2e 3/3; thử tay trên UBS1 thấy đúng khung hỏi khi tra xe khác, "Không đi" một dòng, "Quay lại" giữ chỗ cuộn, tên quán điền sẵn, kết quả kiểm tra kết nối dưới nút; Redmi Note 9S xem danh sách và hồ sơ ở nền tối. Chưa kiểm trên máy thật: emoji trong tên quán, đổi loại giữ tag, hai địa điểm trùng tên, báo PIN sai, món ở quán gần trùng tên (cần lưu quán thật vào kho hoặc gõ tiếng Việt bằng tay).
 - **Đợt 2, từ 32 ca trên bản `4f6f412`** (Grok, Gemini, Claude; 32/32 đạt, 12 lỗi ở phần tự thử, tái hiện đủ trước khi sửa). `package.json` lên 0.3.2, chưa gắn tag:
   - **Bấm đúp Lưu ghi hai event cho một chuyến khi kho ghi chậm**: trang thử ghi tức thì nên bot không thấy; tái hiện bằng kho giả ghi chậm. Nay mọi lần ghi xếp hàng (`src/storage/writeQueue.ts`), lần ghi trùng nội dung với lần đang chờ thì bỏ, form chấm khóa tới khi ghi xong, ghi hỏng thì mở lại còn nguyên chữ.
   - **Cú chạm thứ hai rơi vào thứ khác** (chấm lây nhắc bên dưới, lưu xong mở nhầm hồ sơ): trong 500 ms, cùng một chỗ mà nút cũ đã biến mất, dời đi hoặc bị che thì bỏ cú chạm (`src/ui/strayTap.ts`). Nút cũ còn nguyên chỗ thì cho qua, vì hai hàng tag chỉ cách nhau 25 px. Áp cho cả app; bàn phím và trình đọc màn hình không bị ảnh hưởng.
