@@ -4,7 +4,7 @@ import QuickRateSheet from './ui/QuickRateSheet';
 import { draftAfterLookup, newDraft, type RateDraft } from './ui/rateDraft';
 import { blockStraySecondTaps } from './ui/strayTap';
 import EntityPage from './ui/EntityPage';
-import SettingsPage from './ui/SettingsPage';
+import SettingsPage, { type NotificationState } from './ui/SettingsPage';
 import MergePrompt from './ui/MergePrompt';
 import PinGate from './ui/PinGate';
 import { WhatsNewNotice } from './ui/WhatsNew';
@@ -51,6 +51,7 @@ const PICKER_CLOSED = 'cancelled';
 
 /** Set once the app has asked for notifications, so it never nags on every launch. */
 const NOTIFICATIONS_ASKED_KEY = 'judexp.notificationsAsked';
+const NOTIFICATIONS_OFF_KEY = 'judexp.notificationsOff';
 
 /** Where v0.1.0 kept the snapshot; removed on start to shrink Preferences. */
 const LEGACY_SNAPSHOT_KEY = 'judexp.snapshot';
@@ -158,7 +159,7 @@ export default function AppShell({
     latestClock.current = clock;
   });
   const [pending, setPending] = useState<Reminder[]>([]);
-  const [notifications, setNotifications] = useState<'on' | 'off' | 'unknown'>('unknown');
+  const [notifications, setNotifications] = useState<NotificationState>('unknown');
   // One settle at a time: two at once could write the same answer twice.
   const settling = useRef(false);
   // Chờ chấm answers in flight: each button rates on touch, so a double tap is easy.
@@ -203,6 +204,7 @@ export default function AppShell({
     atommanDeviceId: '',
   });
   const [syncState, setSyncState] = useState<SyncState>('unconfigured');
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
   // Keep what the kho layer reports where huynh can see it, not only in a
   // console nobody on a phone can open.
@@ -282,21 +284,26 @@ export default function AppShell({
     [deps, inTurn, refresh, reminders, writeAnswers],
   );
 
+  const readNotifications = useCallback(async (): Promise<NotificationState> => {
+    if ((await prefs.get(NOTIFICATIONS_OFF_KEY)) !== null) return 'off';
+    return (await reminders.native.permission()).granted ? 'on' : 'blocked';
+  }, [prefs, reminders]);
+
   // Asked once, right after the kho opens: never in the middle of a lookup,
   // when huynh is on the street with a driver waiting.
   const askNotificationsOnce = useCallback(async () => {
     try {
-      const { granted } = await reminders.native.permission();
-      if (!granted && (await prefs.get(NOTIFICATIONS_ASKED_KEY)) === null) {
+      const current = await readNotifications();
+      if (current === 'blocked' && (await prefs.get(NOTIFICATIONS_ASKED_KEY)) === null) {
         await prefs.set(NOTIFICATIONS_ASKED_KEY, '1');
-        setNotifications((await reminders.native.requestPermission()).granted ? 'on' : 'off');
+        setNotifications((await reminders.native.requestPermission()).granted ? 'on' : 'blocked');
         return;
       }
-      setNotifications(granted ? 'on' : 'off');
+      setNotifications(current);
     } catch (err) {
       deps.log(`could not check notification permission: ${(err as Error).message}`);
     }
-  }, [deps, prefs, reminders]);
+  }, [deps, prefs, reminders, readNotifications]);
 
   useEffect(() => {
     (async () => {
@@ -345,7 +352,9 @@ export default function AppShell({
     let alive = true;
     const read = async () => {
       const state = await syncStatus({ request: (o) => Syncthing.request(o) }, sync);
-      if (alive) setSyncState(state);
+      if (!alive) return;
+      setSyncState(state);
+      setCheckedAt(latestClock.current());
     };
     read();
     const timer = setInterval(read, 10_000);
@@ -368,6 +377,20 @@ export default function AppShell({
       alive = false;
     };
   }, [view.name, rootUri, deps]);
+
+  useEffect(() => {
+    if (view.name !== 'settings' || !dirs) return;
+    let alive = true;
+    readNotifications().then(
+      (current) => {
+        if (alive) setNotifications(current);
+      },
+      () => undefined,
+    );
+    return () => {
+      alive = false;
+    };
+  }, [view.name, dirs, now, readNotifications]);
 
   async function pickKho() {
     let layout: KhoDirs | null = null;
@@ -404,6 +427,10 @@ export default function AppShell({
     setKhoChoice(choice);
   }
 
+  function scheduleReminder(reminder: Reminder) {
+    return reminders.native.schedule({ ...reminder, reminderId: reminder.id, at: Date.parse(reminder.dueAt) });
+  }
+
   async function onLookup(target: LookupTarget) {
     if (!kho) return;
     try {
@@ -412,10 +439,10 @@ export default function AppShell({
       );
       setPending(pendingIn(list, kho.rootUri, latestClock.current()));
       const reminder = list[list.length - 1];
-      const { granted } = await reminders.native.permission();
-      setNotifications(granted ? 'on' : 'off');
+      const current = await readNotifications();
+      setNotifications(current);
       // Without permission the reminder still waits in Chờ chấm.
-      if (granted) await reminders.native.schedule({ ...reminder, reminderId: reminder.id, at: Date.parse(reminder.dueAt) });
+      if (current === 'on') await scheduleReminder(reminder);
     } catch (err) {
       deps.log(`could not schedule a reminder: ${(err as Error).message}`);
     }
@@ -562,12 +589,38 @@ export default function AppShell({
     setSync(cfg);
     const result = await syncStatus({ request: (o) => Syncthing.request(o) }, cfg);
     setSyncState(result);
+    setCheckedAt(latestClock.current());
     return result;
   }
 
-  async function askNotifications() {
-    await prefs.set(NOTIFICATIONS_ASKED_KEY, '1');
-    setNotifications((await reminders.native.requestPermission()).granted ? 'on' : 'off');
+  async function checkSync(): Promise<SyncState> {
+    const result = await syncStatus({ request: (o) => Syncthing.request(o) }, sync);
+    setSyncState(result);
+    setCheckedAt(latestClock.current());
+    return result;
+  }
+
+  async function switchNotifications(on: boolean) {
+    try {
+      if (!on) {
+        await prefs.set(NOTIFICATIONS_OFF_KEY, '1');
+        setNotifications('off');
+        for (const waiting of await reminders.store.load()) {
+          await reminders.native.cancel({ notificationId: waiting.notificationId });
+        }
+        return;
+      }
+      await prefs.remove(NOTIFICATIONS_OFF_KEY);
+      await prefs.set(NOTIFICATIONS_ASKED_KEY, '1');
+      const { granted } = await reminders.native.requestPermission();
+      setNotifications(granted ? 'on' : 'blocked');
+      if (!granted) return;
+      for (const waiting of await reminders.store.load()) {
+        if (Date.parse(waiting.dueAt) > latestClock.current().getTime()) await scheduleReminder(waiting);
+      }
+    } catch (err) {
+      setProblem(`Chưa đổi xong thông báo nhắc chấm: ${(err as Error).message}`);
+    }
   }
 
   async function save(event: JudexpEvent) {
@@ -644,35 +697,39 @@ export default function AppShell({
     </p>
   ) : null;
 
+  const settings = {
+    kho,
+    status: syncState,
+    deviceId: device,
+    syncConfig: sync,
+    pin,
+    author,
+    khoLog,
+    checkedAt,
+    notifications,
+    onNotifications: switchNotifications,
+    onPin: async (value: string | null) => {
+      await setPin(value, prefs);
+      setPinValue(value);
+    },
+    onAuthor: async (value: string) => {
+      await setAuthor(value, prefs);
+      setAuthorName(await getAuthor(prefs));
+    },
+    onDeviceId: async (name: string) => {
+      await setDeviceId(name, prefs);
+      setDevice(await getDeviceId(prefs));
+    },
+    onPickKho: pickKho,
+    onSyncConfig: saveAndCheckSync,
+    onCheckSync: checkSync,
+  };
+
   if (!kho || !dirs) {
     return (
       <div className="jx-app">
         {banner}
-      <SettingsPage
-        kho={kho}
-        status={syncState}
-        deviceId={device}
-        skipped={[]}
-        workerLog=""
-        syncConfig={sync}
-        pin={pin}
-        author={author}
-        khoLog={khoLog}
-        notifications={notifications}
-        onAskNotifications={askNotifications}
-        onPin={async (value) => {
-          await setPin(value, prefs);
-          setPinValue(value);
-        }}
-        onAuthor={async (value) => {
-          await setAuthor(value, prefs);
-          setAuthorName(await getAuthor(prefs));
-        }}
-        onPickKho={pickKho}
-        onRebuild={async () => {}}
-        onDeviceId={() => {}}
-        onSyncConfig={saveAndCheckSync}
-        />
+        <SettingsPage {...settings} needsKho skipped={[]} workerLog="" onRebuild={async () => {}} />
       </div>
     );
   }
@@ -756,27 +813,10 @@ export default function AppShell({
 
       {view.name === 'settings' && (
         <SettingsPage
-          kho={kho}
-          status={syncState}
-          deviceId={device}
+          {...settings}
+          needsKho={false}
           skipped={skipped}
           workerLog={workerLog}
-          syncConfig={sync}
-          pin={pin}
-          author={author}
-          khoLog={khoLog}
-        notifications={notifications}
-        onAskNotifications={askNotifications}
-          onPin={async (value) => {
-            await setPin(value, prefs);
-            setPinValue(value);
-          }}
-          onAuthor={async (value) => {
-            await setAuthor(value, prefs);
-            setAuthorName(await getAuthor(prefs));
-          }}
-          onPickKho={pickKho}
-          onSyncConfig={saveAndCheckSync}
           onRebuild={async () => {
             // Check the kho still lists before throwing the index away: a
             // hidden kho reads as empty, and rebuilding from it wipes the index.
@@ -786,10 +826,6 @@ export default function AppShell({
               throw new Error(khoProblem(err, ''));
             }
             await refresh(dirs, true);
-          }}
-          onDeviceId={async (name) => {
-            await setDeviceId(name, prefs);
-            setDevice(await getDeviceId(prefs));
           }}
         />
       )}

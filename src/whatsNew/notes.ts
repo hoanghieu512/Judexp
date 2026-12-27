@@ -2,6 +2,17 @@ import type { ReleaseNote } from './select';
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.3.3',
+    date: '27/12/2026',
+    items: [
+      { kind: 'improve', text: 'Cài đặt gọn lại: mỗi mục một hàng, nhìn là biết đang ổn hay không, bấm vào mới hiện chi tiết.' },
+      { kind: 'new', text: 'Bật tắt thông báo nhắc chấm ngay trong app. Tắt thì hộp "Chờ chấm" vẫn giữ.' },
+      { kind: 'improve', text: 'Đặt PIN phải gõ hai lần cho khớp, tắt hay đổi thì hỏi PIN cũ. Đặt xong app không khóa lại ngay nữa.' },
+      { kind: 'new', text: 'Nút "Kiểm tra lại" cho biết đồng bộ có đang chạy không, kèm giờ kiểm tra.' },
+      { kind: 'fix', text: 'Tên người ghi và tên máy có nút Lưu, không còn mất chữ khi thoát giữa chừng.' },
+    ],
+  },
+  {
     version: '0.3.2',
     date: '27/12/2026',
     items: [

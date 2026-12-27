@@ -310,6 +310,87 @@ button.jx-tag { min-height: var(--jx-touch-tag); }
   color: var(--jx-text-on-accent);
 }
 
+.jx-group {
+  background: var(--jx-surface);
+  border: 1px solid var(--jx-border);
+  border-radius: var(--jx-radius-card);
+  box-shadow: 0 3px 0 var(--jx-shadow);
+}
+
+.jx-group-heading { margin: 0; font: inherit; }
+
+.jx-group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--jx-space-3);
+  width: 100%;
+  min-height: var(--jx-touch-min);
+  padding: var(--jx-space-3) var(--jx-space-4);
+  background: transparent;
+  border: none;
+  border-radius: var(--jx-radius-card);
+  color: inherit;
+  text-align: left;
+}
+
+.jx-group-summary { display: block; margin-top: 2px; line-height: 1.4; }
+
+.jx-group-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--jx-space-3);
+  padding: 0 var(--jx-space-4) var(--jx-space-3);
+}
+
+.jx-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jx-space-3);
+  padding: 0 var(--jx-space-4) var(--jx-space-4);
+}
+
+.jx-group-body[hidden], .jx-group-body:empty { display: none; }
+.jx-group-body p { margin: 0; }
+.jx-group-body .jx-row { box-shadow: none; }
+
+.jx-chevron {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: var(--jx-text-dim);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+[aria-expanded='true'] > .jx-chevron { transform: rotate(180deg); }
+
+.jx-switch {
+  flex: none;
+  box-sizing: border-box;
+  width: 52px;
+  height: 32px;
+  padding: 4px;
+  border: 2px solid var(--jx-text-dim);
+  border-radius: 999px;
+}
+
+.jx-switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--jx-text-dim);
+}
+
+[aria-checked='true'] > .jx-switch { background: var(--jx-accent); border-color: var(--jx-accent); }
+[aria-checked='true'] > .jx-switch > .jx-switch-thumb { background: var(--jx-text-on-accent); transform: translateX(20px); }
+
+.jx-log-title { margin: 0; font-weight: var(--jx-weight-bold); }
+.jx-log { margin: 0; white-space: pre-wrap; }
+
 /* Errors: the bad colour as a quiet tint and a thin outline, not a stripe. */
 .jx-problem {
   margin: 0 max(var(--jx-space-4), calc((100% - var(--jx-content-max)) / 2 + var(--jx-space-4)));

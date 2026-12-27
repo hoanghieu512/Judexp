@@ -10,8 +10,9 @@ import './ui.css';
 export default function PinGate({ pin, children }: { pin: string | null; children: ReactNode }) {
   const [typed, setTyped] = useState('');
   const [entered, setEntered] = useState(false);
+  const [unlocked, setUnlocked] = useState(pin === null);
 
-  if (pin === null || typed === pin) return <>{children}</>;
+  if (unlocked || pin === null) return <>{children}</>;
 
   const isWrong = typed !== '' && (entered || typed.length >= pin.length);
 
@@ -30,6 +31,7 @@ export default function PinGate({ pin, children }: { pin: string | null; childre
         onChange={(e) => {
           setEntered(false);
           setTyped(e.target.value);
+          if (e.target.value === pin) setUnlocked(true);
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') setEntered(true);

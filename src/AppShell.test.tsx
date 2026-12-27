@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import AppShell from './AppShell';
@@ -88,16 +89,17 @@ function memorySnapshots(seed: string | null = null): SnapshotStore & { stored: 
 }
 
 /** Native reminders and their files, in memory, recording every call. */
-function fakeReminders(opts: { granted?: boolean; pending?: Reminder[]; answers?: ReminderAnswer[] } = {}) {
+function fakeReminders(opts: { granted?: boolean; grantedOnAsk?: boolean; pending?: Reminder[]; answers?: ReminderAnswer[] } = {}) {
   const calls = { schedule: [] as ReminderSchedule[], cancel: [] as number[], requested: 0 };
   const state = { pending: [...(opts.pending ?? [])], answers: [...(opts.answers ?? [])] };
-  const granted = opts.granted ?? true;
+  let granted = opts.granted ?? true;
   const native: ReminderNativePlugin = {
     async permission() {
       return { granted };
     },
     async requestPermission() {
       calls.requested += 1;
+      granted = opts.grantedOnAsk ?? granted;
       return { granted };
     },
     async schedule(o) {
@@ -220,6 +222,7 @@ describe('AppShell, worker log', () => {
     render(<AppShell reminders={noReminders()} deps={deps} prefs={prefs} snapshots={memorySnapshots()} clock={() => NOW} />);
 
     fireEvent.click(await screen.findByRole('button', { name: /cài đặt/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sửa lỗi: / }));
     await waitFor(() => expect(screen.getByTestId('worker-log')).toHaveTextContent('parsed 3 images'));
   });
 });
@@ -314,6 +317,7 @@ describe('AppShell, when Android hides what is in the kho', () => {
 
     view.hidden = true;
     fireEvent.click(screen.getByRole('button', { name: /cài đặt/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sửa lỗi: / }));
     fireEvent.click(screen.getByRole('button', { name: /dựng lại index/i }));
     fireEvent.click(screen.getByRole('button', { name: /chắc chắn/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/khởi động lại máy/i);
@@ -1234,6 +1238,7 @@ describe('AppShell, changing kho', () => {
   async function pickOther() {
     fireEvent.click(button(/cài đặt/i));
     vi.mocked(Saf.pickFolder).mockResolvedValueOnce({ uri: OTHER });
+    fireEvent.click(button(/^Kho: /));
     fireEvent.click(button('Chọn folder kho'));
     await settled();
     await settled();
@@ -1266,6 +1271,7 @@ describe('AppShell, changing kho', () => {
     const { prefs } = await open({ readable: true });
     fireEvent.click(button(/cài đặt/i));
     vi.mocked(Saf.pickFolder).mockRejectedValueOnce(new Error('cancelled'));
+    fireEvent.click(button(/^Kho: /));
     fireEvent.click(button('Chọn folder kho'));
     await settled();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -1327,5 +1333,96 @@ describe('AppShell, an old notification answer that could not be written', () =>
     await screen.findByTestId('entity-51F77778');
     expect(files.size).toBe(1);
     expect(r.state.answers).toEqual([]);
+  });
+});
+
+describe('AppShell, the reminder switch', () => {
+  const target = { kind: 'driver' as const, key: '59H123456', label: '59H1-234.56' };
+  const seeded = (more: Record<string, string> = {}) =>
+    fakePrefs({
+      'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }),
+      'judexp.device': 'dgen1',
+      'judexp.notificationsAsked': '1',
+      ...more,
+    });
+  const toggle = () => screen.findByRole('switch', { name: 'Thông báo nhắc chấm' });
+
+  async function openSettings(prefs: PrefsStore, r: ReturnType<typeof fakeReminders>) {
+    render(<AppShell deps={fakeKho().deps} prefs={prefs} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />);
+    fireEvent.click(await screen.findByRole('button', { name: /cài đặt/i }));
+    return toggle();
+  }
+
+  it('takes back what was scheduled when turned off, and schedules it again when turned on', async () => {
+    const prefs = seeded();
+    const waiting = reminderFor(target, NOW, ROOT_URI);
+    const overdue = reminderFor({ ...target, key: '51A99999' }, new Date(NOW.getTime() - 3 * 60 * 60_000), ROOT_URI);
+    const r = fakeReminders({ pending: [overdue, waiting] });
+    fireEvent.click(await openSettings(prefs, r));
+    await waitFor(async () => expect(await toggle()).not.toBeChecked());
+    expect(r.calls.cancel).toEqual([overdue.notificationId, waiting.notificationId]);
+    expect(r.state.pending).toHaveLength(2);
+    expect(await prefs.get('judexp.notificationsOff')).toBe('1');
+
+    fireEvent.click(await toggle());
+    await waitFor(async () => expect(await toggle()).toBeChecked());
+    expect(r.calls.schedule.map((s) => s.reminderId)).toEqual([waiting.id]);
+    expect(await prefs.get('judexp.notificationsOff')).toBeNull();
+  });
+
+  it('stays off on the next start: no permission question, no notification for a lookup', async () => {
+    const r = fakeReminders({ granted: false });
+    const prefs = fakePrefs({ 'judexp.kho': JSON.stringify({ rootUri: ROOT_URI, label: 'Hieu' }), 'judexp.notificationsOff': '1' });
+    expect(await openSettings(prefs, r)).not.toBeChecked();
+    expect(r.calls.requested).toBe(0);
+  });
+
+  it('schedules nothing for a lookup while off, but keeps it in Chờ chấm', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const r = fakeReminders();
+      render(
+        <AppShell deps={fakeKho().deps} prefs={seeded({ 'judexp.notificationsOff': '1' })} snapshots={memorySnapshots()} reminders={r.reminders} clock={() => NOW} />,
+      );
+      fireEvent.change(await screen.findByRole('searchbox'), { target: { value: '51A99999' } });
+      await act(() => vi.advanceTimersByTimeAsync(3000));
+      await waitFor(() => expect(r.state.pending).toHaveLength(1));
+      expect(r.calls.schedule).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('goes back to off when Android refuses', async () => {
+    const r = fakeReminders({ granted: false });
+    fireEvent.click(await openSettings(seeded(), r));
+    await waitFor(() => expect(r.calls.requested).toBe(1));
+    expect(await toggle()).not.toBeChecked();
+    expect(screen.getByText(/android đang chặn/i)).toBeInTheDocument();
+  });
+
+  it('turns on when Android allows it', async () => {
+    const r = fakeReminders({ granted: false, grantedOnAsk: true });
+    fireEvent.click(await openSettings(seeded(), r));
+    await waitFor(async () => expect(await toggle()).toBeChecked());
+  });
+
+  it('is honoured by the Android side too, which sets alarms again after a reboot or an update', () => {
+    const java = (name: string) => readFileSync(`android/app/src/main/java/com/judexp/app/${name}.java`, 'utf-8');
+    expect(java('ReminderAlarmReceiver')).toContain('"judexp.notificationsOff"');
+    expect(java('ReminderAlarmReceiver').split('public void onReceive')[1]).toMatch(/if \(isTurnedOff\(ctx\)\) return;/);
+    expect(java('ReminderBootReceiver')).toMatch(/if \(ReminderAlarmReceiver\.isTurnedOff\(ctx\)\) return;/);
+  });
+});
+
+describe('AppShell, settings before a kho is open', () => {
+  it('really saves the name of the phone', async () => {
+    const prefs = fakePrefs({ 'judexp.device': 'abc123' });
+    render(<AppShell deps={fakeKho().deps} prefs={prefs} snapshots={memorySnapshots()} reminders={noReminders()} clock={() => NOW} />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Máy này: / }));
+    fireEvent.change(screen.getByLabelText(/tên máy/i), { target: { value: 'Z Flip4' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await waitFor(() => expect(screen.getByLabelText(/tên máy/i)).toHaveValue('zflip4'));
+    expect(await prefs.get('judexp.device')).toBe('zflip4');
   });
 });

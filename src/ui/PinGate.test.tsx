@@ -69,3 +69,18 @@ describe('PinGate, a wrong pin', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
+
+describe('PinGate, a pin set while the app is open', () => {
+  it('does not lock the person who just set or changed it out', () => {
+    const { rerender } = render(<PinGate pin={null}>kho</PinGate>);
+    rerender(<PinGate pin="1234">kho</PinGate>);
+    expect(screen.getByText('kho')).toBeInTheDocument();
+  });
+
+  it('stays open when the pin is changed after unlocking', () => {
+    const { rerender } = render(<PinGate pin="1234">kho</PinGate>);
+    fireEvent.change(screen.getByLabelText(/^pin$/i), { target: { value: '1234' } });
+    rerender(<PinGate pin="5678">kho</PinGate>);
+    expect(screen.getByText('kho')).toBeInTheDocument();
+  });
+});

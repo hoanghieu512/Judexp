@@ -35,6 +35,12 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
     /** The shortest window Android 12+ allows without the exact-alarm permission. */
     static final long WINDOW_MS = 10 * 60_000L;
     private static final String TAG = "JudexpReminder";
+    private static final String APP_PREFS = "CapacitorStorage";
+    private static final String OFF_KEY = "judexp.notificationsOff";
+
+    static boolean isTurnedOff(Context ctx) {
+        return ctx.getSharedPreferences(APP_PREFS, Context.MODE_PRIVATE).contains(OFF_KEY);
+    }
 
     /**
      * The one place an alarm is set. PendingIntent identity ignores extras, so
@@ -92,6 +98,7 @@ public class ReminderAlarmReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        if (isTurnedOff(ctx)) return;
         ReminderAlarm a = fromExtras(intent);
         long now = System.currentTimeMillis();
         long expires = ReminderAnswer.parseIso(a.expiresAt);

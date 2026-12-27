@@ -23,6 +23,7 @@ public class ReminderBootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context ctx, Intent intent) {
+        if (ReminderAlarmReceiver.isTurnedOff(ctx)) return;
         File file = new File(ctx.getFilesDir(), "pending.json");
         if (!file.isFile()) return;
         try (FileInputStream in = new FileInputStream(file)) {

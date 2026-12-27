@@ -76,7 +76,7 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 44. ?noremind=1. Chấm nhanh loại Xe, chọn tag "chạy êm", bấm "Quán" rồi bấm lại "Xe". Đúng: "chạy êm" còn được chọn.
 45. ?noremind=1. Chấm nhanh biển 51F-777.77, bấm "Xấu", chưa lưu. Tra 60B-999.99 rồi bấm "Chấm nhanh". Đúng: app hỏi chấm xe vừa tra hay giữ bản đang dở, "Lưu" chưa bấm được. Bấm "Chấm xe vừa tra". Đúng: ô biển số là 60B-999.99, chưa có điểm.
 46. ?empty=1&noremind=1. Chấm địa điểm "Công viên Hoa" (Tốt, ghi chú "Thủ Đức"), chấm lại tên đó (Tốt, ghi chú "Quận 1"), chọn "Địa điểm khác, trùng tên", "Lưu". Chấm tên đó lần thứ ba. Đúng: hai lựa chọn khác nhau, mỗi cái kèm ghi chú của nó.
-47. ?sync=offline, vào "Cài đặt", bấm "Lưu và kiểm tra kết nối". Đúng: thấy "Chưa thấy Atomman" kèm giờ kiểm tra ngay dưới nút.
+47. ?sync=offline, vào "Cài đặt", bấm hàng "Đồng bộ" để mở, bấm "Lưu và kiểm tra kết nối". Đúng: thấy "Chưa thấy Atomman" kèm giờ kiểm tra ngay dưới nút.
 48. ?noremind=1. Chấm nhanh biển 51F-777.77, bấm "Xấu", cuộn xuống bấm "Xóa nháp". Đúng: app hỏi lại, chữ vẫn còn. Bấm "Xóa hết". Đúng: form trống.
 49. ?noremind=1. Gõ "phở", mở "Phở Hòa Pasteur", bấm "Quay lại". Đúng: ô tìm vẫn ghi "phở". Xóa trống ô tìm, cuộn xuống cuối "Gặp gần đây", mở dòng cuối rồi bấm "Quay lại". Đúng: danh sách vẫn ở chỗ vừa cuộn.
 50. ?noremind=1. Chấm nhanh quán "Phở Lý" (Tốt), "Lưu", bấm lại "Chấm nhanh". Đúng: loại "Quán" đang được chọn. Gõ 59H1-234.56, bấm "Tốt". Đúng: "Lưu" chưa bấm được, app nói chữ này giống biển số xe. Bấm "Đây là xe". Đúng: "Lưu" bấm được.
@@ -87,6 +87,10 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 55. ?noremind=1. Màn 360 x 740, mở "Chấm nhanh". Đúng: nút "Lưu" luôn nằm sát đáy khi cuộn lên xuống. Bấm vào ô Ghi chú. Đúng: ô không bị thanh Lưu che.
 56. ?noremind=1. Tra 51G88812, mở kết quả, bấm lần gặp trên cùng. Đúng: "Lưu" chưa bấm được. Bỏ tag "chạy ẩu", thêm tag "đúng giờ", sửa ghi chú thành "lần này êm", bấm "Lưu" rồi mở lại. Đúng: lần gặp đó mang tag và ghi chú mới, dấu ✕ không đổi.
 57. ?noremind=1. Tra 51G88812, mở kết quả, bấm một lần gặp, bấm "Xóa lần gặp này". Đúng: app hỏi lại. Bấm "Giữ lại". Đúng: không mất gì. Xóa lần lượt đến lần cuối. Đúng: ở lần cuối app báo hồ sơ mất theo; xóa xong thì tra lại không còn xe này.
+58. ?noremind=1. Vào "Cài đặt". Đúng: Kho, Đồng bộ, Máy này, Sửa lỗi đều đang gập, mỗi hàng có tóm tắt. Mở "Máy này", đổi tên máy, chưa lưu, bấm gập lại. Đúng: hàng ghi "Chưa lưu", mở ra chữ vẫn còn.
+59. ?sync=offline. Vào "Cài đặt", đợi vài giây, bấm "Kiểm tra lại". Đúng: giờ kiểm tra đổi, không cần mở hàng "Đồng bộ". Mở hàng đó. Đúng: API key bị che, bấm "Hiện API key" mới thấy.
+60. ?noremind=1. Vào "Cài đặt", gạt "PIN mở app". Gõ 1234 rồi 1243. Đúng: báo hai lần gõ chưa giống, chưa lưu được. Sửa thành 1234, bấm "Lưu PIN". Đúng: nút gạt bật, app không khóa lại. Gạt tắt, gõ 9999. Đúng: báo PIN chưa đúng, vẫn bật.
+61. ?noremind=1. Vào "Cài đặt", gạt tắt "Thông báo nhắc chấm", qua "Tra cứu", gõ 60B99999, chờ 4 giây rồi xóa ô tìm. Đúng: "Chờ chấm" vẫn có xe đó. Vào lại "Cài đặt". Đúng: nút gạt vẫn tắt.
 
 PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
@@ -101,7 +105,7 @@ Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu l�
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 57 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Bảng 61 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
 Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì
