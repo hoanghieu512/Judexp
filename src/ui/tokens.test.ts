@@ -137,3 +137,19 @@ describe('long names and tight rows', () => {
     expect(css).toMatch(/\.jx-save:disabled\s*{[^}]*border:[^;]*dashed/);
   });
 });
+
+describe('rows and wide screens', () => {
+  it('lets the text of a row take the spare width and wrap', () => {
+    expect(rule('.jx-row-text')).toMatch(/flex:\s*1/);
+    expect(rule('.jx-row-text')).toMatch(/min-width:\s*0/);
+  });
+
+  it('keeps the menu, every screen and the error banner in one centred column', () => {
+    for (const selector of ['.jx-screen', '.jx-nav']) {
+      expect(rule(selector)).toMatch(/max-width:\s*var\(--jx-content-max\)/);
+      expect(rule(selector)).toMatch(/margin:\s*0 auto/);
+    }
+    expect(rule('.jx-form')).toMatch(/margin:\s*0 auto/);
+    expect(rule('.jx-problem')).toMatch(/var\(--jx-content-max\)/);
+  });
+});

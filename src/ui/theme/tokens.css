@@ -113,6 +113,8 @@
   --jx-touch-min: 56px;
   --jx-touch-verdict: 88px;
 
+  --jx-content-max: 640px;
+
   /* Motion: restrained, this runs in a webview on weak phones. */
   --jx-motion-fast: 120ms;
   --jx-motion-ease: cubic-bezier(0.2, 0, 0.2, 1);

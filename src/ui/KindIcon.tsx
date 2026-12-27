@@ -11,7 +11,7 @@ function file(kind: EntityKind, px: number): string {
  * The K1 watercolour icon of a kind (W9), pre-scaled to 2x and 3x so it stays
  * sharp at 28dp. Decoration only: the row's label already says what it is.
  */
-export default function KindIcon({ kind, size }: { kind: EntityKind; size: 28 | 32 }) {
+export default function KindIcon({ kind, size }: { kind: EntityKind; size: 28 | 40 }) {
   const twice = file(kind, size * 2);
   return (
     <img

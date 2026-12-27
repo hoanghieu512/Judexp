@@ -39,13 +39,14 @@ function show(state: State, key: string) {
 }
 
 describe('EntityPage, kind icon', () => {
-  it('opens with a 32dp kind icon after the mark', () => {
+  it('opens like a list row: the kind icon first, the mark last', () => {
     show(stateWith(met('bun bo hue 14', 'Bún Bò Huế 14', 'good')), 'bun bo hue 14');
     const head = document.querySelector('.jx-screen > .jx-row') as HTMLElement;
-    const [mark, picture] = [...head.children];
-    expect(mark).toHaveClass('jx-mark');
+    const [picture, text] = [...head.children];
+    expect(head.lastElementChild).toHaveClass('jx-mark');
+    expect(text).toHaveClass('jx-row-text');
     expect(picture).toHaveAttribute('data-kind', 'restaurant');
-    expect(picture).toHaveAttribute('width', '32');
+    expect(picture).toHaveAttribute('width', '40');
   });
 });
 

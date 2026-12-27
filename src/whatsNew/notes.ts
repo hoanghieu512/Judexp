@@ -7,6 +7,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     items: [
       { kind: 'fix', text: 'Lỡ bấm hai lần vào Lưu không còn ghi thành hai lần gặp. Bấm hai lần ở "Chờ chấm" cũng không chấm lây sang xe bên dưới.' },
       { kind: 'fix', text: 'Gõ tên quán mà quên đổi từ Xe sang Quán thì app nhắc và chuyển giúp, không lưu nhầm thành một chiếc xe nữa.' },
+      { kind: 'improve', text: 'Trong danh sách, hình xe, quán, món to hơn và nằm ở đầu hàng. Dấu Tốt, Ổn, Xấu nằm thẳng một cột bên phải.' },
       { kind: 'improve', text: 'Đang chấm dở mà qua màn khác, quay lại chữ vẫn còn. Vừa tra một biển số thì Chấm nhanh điền sẵn biển đó.' },
       { kind: 'improve', text: 'Tag riêng hiện ra ngay khi thêm, chạm vào là bỏ. Tag gõ rồi mà quên bấm "Thêm tag" vẫn được lưu.' },
       { kind: 'improve', text: 'Hồ sơ mở ra từ đầu trang, ghi đúng tên quán và món, có nút "Quay lại".' },

@@ -27,13 +27,18 @@ describe('PendingBox, kind icons', () => {
     show();
     const row = screen.getByTestId('reminder-driver:59H123456');
     const picture = row.querySelector('img[data-kind="driver"]');
-    expect(picture).toHaveAttribute('width', '28');
+    expect(picture).toHaveAttribute('width', '40');
     const label = within(row).getByText('59H1-234.56');
     expect(picture!.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 
 describe('PendingBox', () => {
+  it('spaces its cards like every other list', () => {
+    show({ unrated: [unratedEntity] });
+    expect(screen.getByRole('heading', { name: 'Chờ chấm' }).parentElement).toHaveClass('jx-results');
+  });
+
   it('lists each pending reminder with the four answers', () => {
     show();
     expect(screen.getByRole('heading', { name: 'Chờ chấm' })).toBeInTheDocument();

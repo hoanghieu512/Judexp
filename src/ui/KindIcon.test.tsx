@@ -4,7 +4,7 @@ import KindIcon from './KindIcon';
 import type { EntityKind } from '../domain/events';
 
 const KINDS: EntityKind[] = ['driver', 'restaurant', 'dish', 'place'];
-const SIZES = [28, 32] as const;
+const SIZES = [28, 40] as const;
 
 function icon(kind: EntityKind, size: (typeof SIZES)[number]): HTMLImageElement {
   const { container } = render(<KindIcon kind={kind} size={size} />);

@@ -25,6 +25,8 @@ html, body, #root { height: 100%; }
 :where(.jx-app) :where(button, input) { font-family: inherit; }
 
 .jx-screen {
+  max-width: var(--jx-content-max);
+  margin: 0 auto;
   overflow-wrap: anywhere;
   background: transparent;
   color: var(--jx-text);
@@ -36,7 +38,7 @@ html, body, #root { height: 100%; }
   gap: var(--jx-space-4);
 }
 
-.jx-form { margin: 0; border: 0; min-width: 0; }
+.jx-form { margin: 0 auto; border: 0; min-width: 0; }
 
 .jx-search {
   width: 100%;
@@ -154,6 +156,8 @@ html, body, #root { height: 100%; }
 /* The K1 kind icon: fixed size, never squeezed by a long name. */
 .jx-kind { flex: none; }
 
+.jx-row-text { flex: 1; min-width: 0; }
+
 /* Kind chips carry a 28dp icon. With the plain chip padding the four do not
    fit one row at 360dp: "Địa điểm" wrapped and pushed Lưu off a UBS1 screen.
    The icon has air of its own, so the chip pads less on its side. */
@@ -252,6 +256,8 @@ html, body, #root { height: 100%; }
 .jx-prompt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--jx-space-3); }
 
 .jx-nav {
+  max-width: var(--jx-content-max);
+  margin: 0 auto;
   display: flex;
   gap: var(--jx-space-2);
   padding: var(--jx-space-3) var(--jx-space-4) 0;
@@ -281,7 +287,7 @@ html, body, #root { height: 100%; }
 
 /* Errors: the bad colour as a quiet tint and a thin outline, not a stripe. */
 .jx-problem {
-  margin: 0 var(--jx-space-4);
+  margin: 0 max(var(--jx-space-4), calc((100% - var(--jx-content-max)) / 2 + var(--jx-space-4)));
   padding: var(--jx-space-3) var(--jx-space-4);
   background: var(--jx-bad-soft);
   border: 1.5px solid var(--jx-bad);

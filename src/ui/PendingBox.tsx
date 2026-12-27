@@ -30,12 +30,12 @@ export default function PendingBox({
   const newestFirst = [...reminders].sort((a, b) => Date.parse(b.lookedUpAt) - Date.parse(a.lookedUpAt));
 
   return (
-    <section>
+    <section className="jx-results">
       <h2 className="jx-section-title">Chờ chấm</h2>
       {newestFirst.map((r) => (
         <div key={r.id} className="jx-prompt" data-testid={`reminder-${r.id}`}>
           <p className="jx-prompt-head">
-            <KindIcon kind={r.kind} size={28} />
+            <KindIcon kind={r.kind} size={40} />
             <span className={r.kind === 'driver' ? 'jx-plate' : 'jx-name'}>{r.label}</span>{' '}
             <span className="jx-sub">tra {relativeTime(r.lookedUpAt, now)}</span>
           </p>

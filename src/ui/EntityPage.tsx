@@ -104,13 +104,8 @@ export default function EntityPage({
     <div className="jx-screen">
       {back}
       <div className="jx-row">
-        <VerdictMark
-          color={entityColor(entity)}
-          glyph={COLOR_MARKS[entityColor(entity)]}
-          label={COLOR_LABELS[entityColor(entity)]}
-        />
-        <KindIcon kind={entity.kind} size={32} />
-        <span>
+        <KindIcon kind={entity.kind} size={40} />
+        <span className="jx-row-text">
           <span className={entity.kind === 'driver' ? 'jx-plate' : 'jx-name'} data-testid="entity-title">
             {entity.kind === 'driver' ? entityKey : displayName(entity)}
           </span>
@@ -119,6 +114,11 @@ export default function EntityPage({
             {entity.restaurantLabel && `ở ${entity.restaurantLabel}. `}Từng thấy tên: {entity.labels.join(', ') || 'chưa có tên'}
           </span>
         </span>
+        <VerdictMark
+          color={entityColor(entity)}
+          glyph={COLOR_MARKS[entityColor(entity)]}
+          label={COLOR_LABELS[entityColor(entity)]}
+        />
       </div>
 
       {candidates.map((candidate) => (

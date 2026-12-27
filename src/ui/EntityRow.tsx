@@ -69,9 +69,8 @@ export default function EntityRow({
       aria-label={name}
       onClick={() => onOpen?.(entity.key)}
     >
-      <VerdictMark color={color} glyph={COLOR_MARKS[color]} label={COLOR_LABELS[color]} />
-      <KindIcon kind={entity.kind} size={28} />
-      <span>
+      <KindIcon kind={entity.kind} size={40} />
+      <span className="jx-row-text">
         <span
           className={isPlate ? 'jx-plate' : 'jx-name'}
           data-testid={`entity-key-${entity.key}`}
@@ -94,6 +93,7 @@ export default function EntityRow({
           </span>
         )}
       </span>
+      <VerdictMark color={color} glyph={COLOR_MARKS[color]} label={COLOR_LABELS[color]} />
     </button>
   );
 }
