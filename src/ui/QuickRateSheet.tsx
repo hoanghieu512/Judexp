@@ -9,8 +9,8 @@ import { entityColor, meetingCount } from '../domain/color';
 import { tagsFor } from '../domain/tags';
 import { COLOR_LABELS } from './EntityRow';
 import KindIcon from './KindIcon';
-import { newDraft, type RateDraft } from './rateDraft';
-import { relativeTime } from './relativeTime';
+import { isUntouched, newDraft, tagsOf, withoutTag, withTag, type RateDraft } from './rateDraft';
+import { clockTime, relativeTime } from './relativeTime';
 import './ui.css';
 
 export const VERDICTS: { value: Verdict; label: string; mark: string }[] = [
@@ -35,6 +35,7 @@ const KINDS: { value: EntityKind; label: string }[] = [
 
 const NO_STATE = emptyState();
 const MAX_RESTAURANTS_OFFERED = 5;
+const MAX_NOTE_SHOWN = 40;
 
 /**
  * A place keeps a generated key rather than its name (§6): names get retyped
@@ -56,13 +57,32 @@ function placesNamed(state: State, raw: string): Entity[] {
   );
 }
 
+function latestMeeting(place: Entity) {
+  return [...place.encounters].sort((a, b) => instant(b.happenedAt) - instant(a.happenedAt))[0];
+}
+
+function shortNote(note: string | undefined): string[] {
+  if (!note) return [];
+  const letters = [...note];
+  return [letters.length > MAX_NOTE_SHOWN ? `"${letters.slice(0, MAX_NOTE_SHOWN).join('')}..."` : `"${note}"`];
+}
+
+function describePlaces(places: Entity[], now: Date): string[] {
+  const plain = places.map((place) => describePlace(place, now));
+  return plain.map((text, i) => {
+    const latest = latestMeeting(places[i]);
+    const isRepeated = plain.filter((other) => other === text).length > 1;
+    return isRepeated && latest ? `${text}, lúc ${clockTime(new Date(latest.happenedAt))}` : text;
+  });
+}
+
 function describePlace(place: Entity, now: Date): string {
-  const latest = [...place.encounters].sort((a, b) => instant(b.happenedAt) - instant(a.happenedAt))[0];
+  const latest = latestMeeting(place);
   return [
     displayName(place),
     `${meetingCount(place)} lần gặp`,
     COLOR_LABELS[entityColor(place)],
-    ...(latest ? [relativeTime(latest.happenedAt, now), ...latest.tags] : []),
+    ...(latest ? [relativeTime(latest.happenedAt, now), ...latest.tags, ...shortNote(latest.note)] : []),
   ].join(', ');
 }
 
@@ -98,12 +118,15 @@ export default function QuickRateSheet({
   const [draft, setDraft] = useState<RateDraft>(() => savedDraft ?? newDraft(fixedKind));
   const change = (changes: Partial<RateDraft>) => setDraft((current) => ({ ...current, ...changes }));
   useEffect(() => onDraft?.(draft), [draft, onDraft]);
-  const { newPlaceKey, restaurant, pickedRestaurant, raw, verdict, tags, ownTag, note } = draft;
+  const { newPlaceKey, restaurant, pickedRestaurant, raw, verdict, ownTag, note, lookedUp } = draft;
   const kind = fixedKind ?? draft.kind;
+  const tags = tagsOf(draft, kind);
   const [geo, setGeo] = useState<Geo | null>(null);
+  const [confirmingDrop, setConfirmingDrop] = useState(false);
 
   const vocabulary = [...tagsFor(kind).good, ...tagsFor(kind).bad];
   const samePlaces = kind === 'place' ? placesNamed(state, raw) : [];
+  const placeTexts = describePlaces(samePlaces, now ?? new Date());
   const isOffered = draft.pickedPlace === newPlaceKey || samePlaces.some((place) => place.key === draft.pickedPlace);
   const pickedPlace = isOffered ? draft.pickedPlace : '';
   const placeKey = samePlaces.length > 0 ? pickedPlace : newPlaceKey;
@@ -117,9 +140,11 @@ export default function QuickRateSheet({
       ? searchEntities(restaurants, restaurant).slice(0, MAX_RESTAURANTS_OFFERED)
       : [];
   const offered = sameRestaurants.length > 0 ? sameRestaurants : likeRestaurants;
-  const canSave = verdict !== null && key !== '';
+  const isAsking = lookedUp !== '';
+  const canSave = verdict !== null && key !== '' && !isAsking;
   const notAPlate = kind === 'driver' && !couldBePlate(raw);
   const missing = [
+    ...(isAsking ? ['chọn chấm xe nào'] : []),
     ...(key === '' ? [missingName()] : []),
     ...(verdict === null ? ['Tốt, Ổn hay Xấu'] : []),
   ].join(', ');
@@ -131,15 +156,15 @@ export default function QuickRateSheet({
   }
 
   function toggle(tag: string) {
-    setDraft((current) => ({
-      ...current,
-      tags: current.tags.includes(tag) ? current.tags.filter((t) => t !== tag) : [...current.tags, tag],
-    }));
+    setDraft((current) =>
+      tagsOf(current, kind).includes(tag) ? withoutTag(current, kind, tag) : withTag(current, kind, tag),
+    );
   }
 
-  function withOwnTag(): string[] {
-    const tag = ownTag.trim();
-    return tag === '' || tags.includes(tag) ? tags : [...tags, tag];
+  function startOver(next: RateDraft) {
+    setDraft(next);
+    setGeo(null);
+    setConfirmingDrop(false);
   }
 
   function save() {
@@ -155,7 +180,7 @@ export default function QuickRateSheet({
           ...(kind === 'dish' && { restaurantLabel: restaurant.trim() }),
         },
         verdict,
-        tags: withOwnTag(),
+        tags: tagsOf(withTag(draft, kind, ownTag.trim()), kind),
         note: note.trim() === '' ? undefined : note.trim(),
         context: geo ? { geo } : undefined,
         source: { kind: 'manual' },
@@ -165,6 +190,20 @@ export default function QuickRateSheet({
 
   return (
     <fieldset className="jx-screen jx-form" disabled={saving}>
+      {isAsking && (
+        <div className="jx-prompt">
+          <p className="jx-sub jx-asked-line">{raw.trim() === '' ? 'Đang chấm dở, chưa ghi tên.' : `Đang chấm dở ${raw.trim()}.`}</p>
+          <p className="jx-sub jx-asked-line">{`Vừa tra ${lookedUp}.`}</p>
+          <div className="jx-prompt-actions">
+            <button type="button" className="jx-row" onClick={() => startOver(newDraft('driver', lookedUp))}>
+              Chấm xe vừa tra
+            </button>
+            <button type="button" className="jx-row" onClick={() => change({ lookedUp: '' })}>
+              Giữ bản đang dở
+            </button>
+          </div>
+        </div>
+      )}
       {!fixedKind && (
         <div className="jx-tags">
           {KINDS.map((k) => (
@@ -175,7 +214,7 @@ export default function QuickRateSheet({
               data-selected={kind === k.value}
               aria-pressed={kind === k.value}
               onClick={() => {
-                change({ kind: k.value, tags: [], pickedPlace: '' });
+                change({ kind: k.value, pickedPlace: '' });
               }}
             >
               <KindIcon kind={k.value} size={28} />
@@ -201,7 +240,7 @@ export default function QuickRateSheet({
         <div>
           <p className="jx-sub">Chữ này không giống biển số. Chọn đúng loại ở trên rồi lưu.</p>
           {!fixedKind && (
-            <button type="button" className="jx-tag" onClick={() => change({ kind: 'restaurant', tags: [] })}>
+            <button type="button" className="jx-tag" onClick={() => change({ kind: 'restaurant' })}>
               Đây là quán
             </button>
           )}
@@ -212,7 +251,7 @@ export default function QuickRateSheet({
         <div>
           <p className="jx-sub">Đã có địa điểm tên này. Chấm tiếp vào đó, hay là nơi khác?</p>
           <div className="jx-tags">
-            {samePlaces.map((place) => (
+            {samePlaces.map((place, i) => (
               <button
                 key={place.key}
                 type="button"
@@ -221,7 +260,7 @@ export default function QuickRateSheet({
                 aria-pressed={pickedPlace === place.key}
                 onClick={() => change({ pickedPlace: place.key })}
               >
-                {describePlace(place, now ?? new Date())}
+                {placeTexts[i]}
               </button>
             ))}
             <button
@@ -334,7 +373,7 @@ export default function QuickRateSheet({
       </label>
       <div className="jx-row">
         <input id="jx-own-tag" className="jx-search" value={ownTag} onChange={(e) => change({ ownTag: e.target.value })} />
-        <button type="button" className="jx-tag jx-add-tag" onClick={() => change({ tags: withOwnTag(), ownTag: '' })}>
+        <button type="button" className="jx-tag jx-add-tag" onClick={() => setDraft((current) => ({ ...withTag(current, kind, ownTag.trim()), ownTag: '' }))}>
           Thêm tag
         </button>
       </div>
@@ -353,6 +392,27 @@ export default function QuickRateSheet({
       <button type="button" className="jx-row jx-save" disabled={!canSave} onClick={save}>
         Lưu
       </button>
+
+      {!isUntouched(draft) &&
+        (confirmingDrop ? (
+          <div className="jx-prompt">
+            <p className="jx-sub">Xóa hết chữ, điểm và tag đang chấm dở?</p>
+            <div className="jx-prompt-actions">
+              <button type="button" className="jx-row" onClick={() => startOver(newDraft(kind))}>
+                Xóa hết
+              </button>
+              <button type="button" className="jx-row" onClick={() => setConfirmingDrop(false)}>
+                Thôi
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="jx-tags">
+            <button type="button" className="jx-tag" onClick={() => setConfirmingDrop(true)}>
+              Xóa nháp
+            </button>
+          </div>
+        ))}
     </fieldset>
   );
 }

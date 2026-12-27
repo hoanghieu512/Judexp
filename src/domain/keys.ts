@@ -16,6 +16,7 @@ const GENERIC_PREFIXES: Record<string, string> = {
 
 export const DISH_SEPARATOR = '::';
 
+const HIDDEN_EMOJI_PARTS = /[\uFE00-\uFE0F\u20E3]/g;
 const STROKED_D_OR_ETH = /[đĐðÐ]/g;
 const PLATE_TEXT = /^[0-9a-zA-ZđĐðÐ\s.\-]+$/;
 const WRITTEN_GENERIC_PREFIX =
@@ -69,6 +70,7 @@ export function looksLikeFullPlate(raw: string): boolean {
  */
 export function foldName(raw: string): string {
   return raw
+    .replace(HIDDEN_EMOJI_PARTS, '')
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .replace(STROKED_D_OR_ETH, 'd')

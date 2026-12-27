@@ -253,6 +253,8 @@ html, body, #root { height: 100%; }
   gap: var(--jx-space-2);
 }
 
+.jx-asked-line { margin: 0; overflow-wrap: anywhere; }
+
 .jx-prompt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--jx-space-3); }
 
 .jx-nav {

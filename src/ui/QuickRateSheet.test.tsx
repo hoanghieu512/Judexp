@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import QuickRateSheet from './QuickRateSheet';
-import { newDraft } from './rateDraft';
+import { draftAfterLookup, newDraft } from './rateDraft';
 import { applyEvents, emptyState } from '../domain/reduce';
 import type { EntityRef, JudexpEvent } from '../domain/events';
 
@@ -442,5 +442,147 @@ describe('QuickRateSheet, a kept draft', () => {
     expect(screen.getByLabelText(/biển số/i)).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Chấm xấu' })).toBeDisabled();
     expect(screen.getByText('Đang lưu...')).toBeInTheDocument();
+  });
+});
+
+describe('QuickRateSheet, emoji-only names', () => {
+  it('does not take an emoji with a hidden character as a name', () => {
+    render(<QuickRateSheet author="huynh" device="zflip4" onSave={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Quán' }));
+    fireEvent.change(screen.getByLabelText(/tên quán/i), { target: { value: '\u{1F355}\u2744\uFE0F' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByTestId('missing')).toHaveTextContent('Còn thiếu: tên quán.');
+  });
+});
+
+describe('QuickRateSheet, tags when the kind changes', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const open = () => {
+    const onSave = vi.fn<(e: JudexpEvent) => void>();
+    render(<QuickRateSheet author="huynh" device="zflip4" onSave={onSave} />);
+    return onSave;
+  };
+  const addOwn = (tag: string) => {
+    fireEvent.change(screen.getByLabelText(/tag riêng/i), { target: { value: tag } });
+    click('Thêm tag');
+  };
+
+  it('keeps an own tag after "Đây là quán" and leaves the driver tags behind', () => {
+    const onSave = open();
+    fireEvent.change(screen.getByLabelText(/biển số/i), { target: { value: 'Cà phê Mộc' } });
+    click('chạy êm');
+    addOwn('ít đường');
+    click('Chấm tốt');
+    click('Đây là quán');
+    expect(screen.getByRole('button', { name: 'ít đường' })).toHaveAttribute('aria-pressed', 'true');
+    click('Lưu');
+    expect(onSave.mock.calls[0][0].tags).toEqual(['ít đường']);
+  });
+
+  it('has the tags of a kind still chosen when coming back to it', () => {
+    open();
+    click('chạy êm');
+    click('Quán');
+    expect(screen.queryByRole('button', { name: 'chạy êm' })).not.toBeInTheDocument();
+    click('Xe');
+    expect(screen.getByRole('button', { name: 'chạy êm' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps an own tag that another kind has in its list, and forgets one taken off', () => {
+    open();
+    addOwn('nhanh');
+    addOwn('vui');
+    click('Quán');
+    click('vui');
+    click('Xe');
+    expect(screen.getByRole('button', { name: 'nhanh' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'vui' })).not.toBeInTheDocument();
+  });
+});
+
+describe('QuickRateSheet, another plate looked up over an unfinished rating', () => {
+  const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const unfinished = { ...newDraft('driver'), raw: '51F-777.77', verdict: 'bad' as const, note: 'quên trả tiền thừa' };
+
+  it('blocks saving until one of the two is chosen', () => {
+    const { onSave } = setup('driver', { draft: draftAfterLookup(unfinished, '60B-999.99') });
+    expect(screen.getByText('Đang chấm dở 51F-777.77.')).toBeInTheDocument();
+    expect(screen.getByText('Vừa tra 60B-999.99.')).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+    expect(screen.getByTestId('missing')).toHaveTextContent('chọn chấm xe nào');
+    click('Giữ bản đang dở');
+    click('Lưu');
+    expect(onSave.mock.calls[0][0].entityRef?.key).toBe('51F77777');
+  });
+
+  it('starts over with the plate looked up', () => {
+    setup('driver', { draft: draftAfterLookup(unfinished, '60B-999.99') });
+    click('Chấm xe vừa tra');
+    expect(screen.getByLabelText(/biển số/i)).toHaveValue('60B-999.99');
+    expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Chấm xấu' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByText(/đang chấm dở/i)).not.toBeInTheDocument();
+  });
+
+  it('does not ask about the same plate written another way, or about words', () => {
+    for (const query of ['51f77777', 'phở', '']) {
+      expect(draftAfterLookup(unfinished, query).lookedUp, query).toBe('');
+    }
+  });
+
+  it('keeps asking when the form is reopened without looking anything else up', () => {
+    const asking = draftAfterLookup(unfinished, '60B-999.99');
+    expect(draftAfterLookup(asking, '').lookedUp).toBe('60B-999.99');
+    expect(draftAfterLookup(asking, '51F-777.77').lookedUp).toBe('');
+  });
+});
+
+describe('QuickRateSheet, dropping a draft', () => {
+  it('offers it only once something is typed, and asks first', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: 'Xóa nháp' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/ghi chú/i), { target: { value: 'xe thơm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa nháp' }));
+    expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('xe thơm');
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa hết' }));
+    expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'Xóa nháp' })).not.toBeInTheDocument();
+  });
+});
+
+describe('QuickRateSheet, places that look the same', () => {
+  const place = (key: string, createdAt: string, note?: string): JudexpEvent => ({
+    schemaVersion: 1,
+    eventId: key,
+    type: 'encounter',
+    author: 'huynh',
+    device: 'zflip4',
+    createdAt,
+    visibility: 'private',
+    entityRef: { kind: 'place', key, label: 'Công viên Hoa' },
+    verdict: 'good',
+    tags: [],
+    note,
+  });
+  const choices = (events: JudexpEvent[]) => {
+    setup('place', { state: applyEvents(emptyState(), events), now: new Date('2026-10-16T12:00:00Z') });
+    fireEvent.change(screen.getByLabelText(/tên địa điểm/i), { target: { value: 'Công viên Hoa' } });
+    return screen.getAllByRole('button', { name: /^Công viên Hoa/ }).map((button) => button.textContent);
+  };
+
+  it('are told apart by the latest note, cut short', () => {
+    const [first, second] = choices([
+      place('place-1', '2026-10-16T10:00:00Z', 'cái ở Thủ Đức'),
+      place('place-2', '2026-10-16T10:00:00Z', 'x'.repeat(80)),
+    ]);
+    expect(first).toBe('Công viên Hoa, 1 lần gặp, tốt, hôm nay, "cái ở Thủ Đức"');
+    expect(second).toBe(`Công viên Hoa, 1 lần gặp, tốt, hôm nay, "${'x'.repeat(40)}..."`);
+  });
+
+  it('fall back to the time of the last meeting, down to the second', () => {
+    const labels = choices([place('place-1', '2026-10-16T10:00:05Z'), place('place-2', '2026-10-16T10:00:40Z')]);
+    expect(labels[0]).toMatch(/hôm nay, lúc \d\d:00:05$/);
+    expect(labels[1]).toMatch(/hôm nay, lúc \d\d:00:40$/);
   });
 });

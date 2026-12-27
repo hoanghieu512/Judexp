@@ -18,3 +18,7 @@ export function relativeTime(iso: string, now: Date): string {
   if (days < 365) return `${Math.floor(days / 30)} tháng trước`;
   return `${Math.floor(days / 365)} năm trước`;
 }
+
+export function clockTime(at: Date): string {
+  return [at.getHours(), at.getMinutes(), at.getSeconds()].map((part) => String(part).padStart(2, '0')).join(':');
+}

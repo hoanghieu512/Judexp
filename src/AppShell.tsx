@@ -539,6 +539,14 @@ export default function AppShell({
     }
   }
 
+  async function saveAndCheckSync(cfg: SyncConfig): Promise<SyncState> {
+    await setSyncConfig(cfg, prefs);
+    setSync(cfg);
+    const result = await syncStatus({ request: (o) => Syncthing.request(o) }, cfg);
+    setSyncState(result);
+    return result;
+  }
+
   async function askNotifications() {
     await prefs.set(NOTIFICATIONS_ASKED_KEY, '1');
     setNotifications((await reminders.native.requestPermission()).granted ? 'on' : 'off');
@@ -645,10 +653,7 @@ export default function AppShell({
         onPickKho={pickKho}
         onRebuild={async () => {}}
         onDeviceId={() => {}}
-        onSyncConfig={async (cfg) => {
-          await setSyncConfig(cfg, prefs);
-          setSync(cfg);
-        }}
+        onSyncConfig={saveAndCheckSync}
         />
       </div>
     );
@@ -656,6 +661,8 @@ export default function AppShell({
 
   const openRating = () => {
     if (view.name === 'lookup') draft.current = draftAfterLookup(draft.current, query.current);
+    const opened = view.name === 'entity' ? state.entities.get(view.key) : undefined;
+    if (opened?.kind === 'driver') draft.current = draftAfterLookup(draft.current, displayName(opened));
     setView({ name: 'rate' });
   };
   const openLookup = () => setView({ name: 'lookup' });
@@ -741,10 +748,7 @@ export default function AppShell({
             setAuthorName(await getAuthor(prefs));
           }}
           onPickKho={pickKho}
-          onSyncConfig={async (cfg) => {
-            await setSyncConfig(cfg, prefs);
-            setSync(cfg);
-          }}
+          onSyncConfig={saveAndCheckSync}
           onRebuild={async () => {
             // Check the kho still lists before throwing the index away: a
             // hidden kho reads as empty, and rebuilding from it wipes the index.

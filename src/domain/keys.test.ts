@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, bareRestaurantKey, dishKey, couldBePlate } from './keys';
+import { looksLikeFullPlate, looksLikePlate, normalizePlate, normalizeName, restaurantKey, bareRestaurantKey, dishKey, couldBePlate, foldName } from './keys';
 
 describe('normalizePlate', () => {
   it('strips separators and upper-cases', () => {
@@ -216,5 +216,25 @@ describe('couldBePlate', () => {
     for (const raw of ['Phở Cồ Huế', 'Phở 24', 'Pho 24', 'KFC', 'Quan 1', 'xe #1']) {
       expect(couldBePlate(raw), raw).toBe(false);
     }
+  });
+});
+
+describe('emoji that carry hidden characters', () => {
+  it('leave no trace in a restaurant, dish or folded name', () => {
+    expect(restaurantKey('Cà phê Mộc \u2615\uFE0F')).toBe('ca phe moc');
+    expect(restaurantKey('Phở Lý \u2764\uFE0F')).toBe(restaurantKey('Phở Lý'));
+    expect(restaurantKey('Quán 1\uFE0F\u20E3')).toBe('quán 1');
+    expect(dishKey('pho ly', 'Bạc xỉu \u2615\uFE0F')).toBe('pho ly::bac xiu');
+    expect(foldName('Công viên Hoa \u2744\uFE0F')).toBe('cong vien hoa');
+  });
+
+  it('do not make a name on their own', () => {
+    expect(restaurantKey('\u2615\uFE0F')).toBe('');
+    expect(restaurantKey('\u{1F355}\u2744\uFE0F')).toBe('');
+    expect(dishKey('pho ly', '\u2615\uFE0F')).toBe('');
+  });
+
+  it('are the only marks dropped: scripts that need combining marks keep them', () => {
+    expect(foldName('กุ้ง')).toBe('กุ้ง'.normalize('NFD'));
   });
 });

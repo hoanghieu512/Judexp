@@ -5,6 +5,7 @@ import { isLikelyDeviceId, looksLikeDeviceId, type SyncConfig } from '../sync/st
 import VerdictMark, { type MarkColor } from './VerdictMark';
 import LogoLockup from './LogoLockup';
 import { WhatsNewEntry } from './WhatsNew';
+import { clockTime } from './relativeTime';
 import './ui.css';
 
 const LIGHT: Record<SyncState, string> = {
@@ -66,7 +67,7 @@ export default function SettingsPage({
   onPin: (pin: string | null) => void;
   onAuthor: (author: string) => void;
   onPickKho: () => void;
-  onSyncConfig: (cfg: SyncConfig) => void;
+  onSyncConfig: (cfg: SyncConfig) => Promise<SyncState>;
   onRebuild: () => Promise<void>;
   onDeviceId: (name: string) => void;
   /** Whether reminder notifications can be shown; 'unknown' until asked. */
@@ -88,6 +89,19 @@ export default function SettingsPage({
       setRebuild({ phase: 'done' });
     } catch (err) {
       setRebuild({ phase: 'failed', reason: (err as Error).message });
+    }
+  }
+  const [syncCheck, setSyncCheck] = useState<
+    { phase: 'idle' | 'running' } | { phase: 'done'; result: SyncState; at: Date } | { phase: 'failed'; reason: string }
+  >({ phase: 'idle' });
+
+  async function runSyncCheck() {
+    setSyncCheck({ phase: 'running' });
+    try {
+      const result = await onSyncConfig(draft);
+      setSyncCheck({ phase: 'done', result, at: new Date() });
+    } catch (err) {
+      setSyncCheck({ phase: 'failed', reason: (err as Error).message });
     }
   }
   // A draft, so nothing depends on a field losing focus: on a phone the
@@ -192,9 +206,27 @@ export default function SettingsPage({
         </p>
       )}
 
-      <button type="button" className="jx-row" data-selected={unsaved} onClick={() => onSyncConfig(draft)}>
+      <button
+        type="button"
+        className="jx-row"
+        data-selected={unsaved}
+        disabled={syncCheck.phase === 'running'}
+        onClick={runSyncCheck}
+      >
         Lưu và kiểm tra kết nối
       </button>
+      {(syncCheck.phase === 'running' || syncCheck.phase === 'done') && (
+        <p className="jx-sub" role="status" data-testid="sync-check">
+          {syncCheck.phase === 'done'
+            ? `${LIGHT[syncCheck.result]}, kiểm tra lúc ${clockTime(syncCheck.at)}.`
+            : 'Đang kiểm tra...'}
+        </p>
+      )}
+      {syncCheck.phase === 'failed' && (
+        <p className="jx-problem" role="alert">
+          Chưa lưu được: {syncCheck.reason}
+        </p>
+      )}
 
       <h2 className="jx-section-title">Máy này</h2>
       <label className="jx-sub" htmlFor="jx-author">

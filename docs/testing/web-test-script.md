@@ -15,6 +15,7 @@ Mọi dữ liệu trên trang là giả. Dùng khung hình dọc cỡ điện th
 QUY TẮC
 - Phải thật sự mở trang, bấm và gõ. Nếu bạn chỉ đọc được chữ mà không bấm hay gõ được, dừng lại và nói rõ điều đó.
 - Mỗi ca bắt đầu bằng việc tải lại trang, để dữ liệu về như ban đầu.
+- Giữ tab đang thử ở phía trước trong lúc đợi. Trình duyệt có thể làm chậm hẹn giờ của tab bị che. Ca ghi "đợi 4 giây" thì đợi đủ 4 giây rồi mới xóa ô tìm; xóa trước 2,5 giây thì app không nhắc, đúng ý.
 - Chỉ ghi điều bạn thấy trên màn hình, không đoán. Ca nào không làm được thì ghi "KHÔNG CHẠY ĐƯỢC" kèm lý do.
 - Ký hiệu: ✔ là tốt, – là ổn, ✕ là xấu, ? là chưa chấm.
 - Thời gian như "2 ngày trước" có thể lệch một chút, không tính là lỗi.
@@ -70,6 +71,13 @@ PHẦN 5. CÁC LỖI ĐÃ SỬA, KIỂM LẠI
 39. ?empty=1&noremind=1. Chấm địa điểm "Công viên Hoa" (Tốt), chấm lại tên đó (Xấu), chọn "Địa điểm khác, trùng tên", "Lưu". Chấm tên đó lần thứ ba. Đúng: hai lựa chọn khác nhau, một ghi tốt, một ghi xấu.
 40. ?noremind=1. Tra 60B-123.45 rồi bấm ngay "Chấm nhanh". Đúng: ô biển số đã có 60B-123.45. Về Tra cứu, tra 51F-777.77, bấm "Chấm nhanh". Đúng: ô biển số đổi thành 51F-777.77.
 41. ?noremind=1. Chấm nhanh loại Xe, bấm thật nhanh hai tag nằm ngay trên dưới nhau, ví dụ "đúng đường" rồi "chạy ẩu". Đúng: cả hai tag đều được chọn.
+42. ?empty=1&noremind=1. Chấm nhanh quán "Cà phê Mộc ☕️" (Tốt), rồi quán "Cà phê Mộc" (Xấu). Đúng: một dòng, 2 lần gặp. Chấm nhanh quán "☕️". Đúng: "Lưu" chưa bấm được.
+43. ?empty=1&noremind=1. Chấm nhanh, để nguyên loại "Xe", gõ "Phở Cồ Huế", thêm tag riêng "ít hành", bấm "Đây là quán". Đúng: tag "ít hành" còn trên form. Bấm "Tốt", "Lưu". Đúng: Phở Cồ Huế có tag "ít hành".
+44. ?noremind=1. Chấm nhanh loại Xe, chọn tag "chạy êm", bấm "Quán" rồi bấm lại "Xe". Đúng: "chạy êm" còn được chọn.
+45. ?noremind=1. Chấm nhanh biển 51F-777.77, bấm "Xấu", chưa lưu. Tra 60B-999.99 rồi bấm "Chấm nhanh". Đúng: app hỏi chấm xe vừa tra hay giữ bản đang dở, "Lưu" chưa bấm được. Bấm "Chấm xe vừa tra". Đúng: ô biển số là 60B-999.99, chưa có điểm.
+46. ?empty=1&noremind=1. Chấm địa điểm "Công viên Hoa" (Tốt, ghi chú "Thủ Đức"), chấm lại tên đó (Tốt, ghi chú "Quận 1"), chọn "Địa điểm khác, trùng tên", "Lưu". Chấm tên đó lần thứ ba. Đúng: hai lựa chọn khác nhau, mỗi cái kèm ghi chú của nó.
+47. ?sync=offline, vào "Cài đặt", bấm "Lưu và kiểm tra kết nối". Đúng: thấy "Chưa thấy Atomman" kèm giờ kiểm tra ngay dưới nút.
+48. ?noremind=1. Chấm nhanh biển 51F-777.77, bấm "Xấu", cuộn xuống bấm "Xóa nháp". Đúng: app hỏi lại, chữ vẫn còn. Bấm "Xóa hết". Đúng: form trống.
 
 PHẦN 6. TỰ THỬ
 Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu lạ, chữ hoa, dán chữ dài, emoji, bấm nhanh liên tiếp, đổi cỡ màn. Tìm chỗ app treo, mất dữ liệu trong cùng một lần mở trang, chữ tràn hoặc che nhau, hoặc hai quán khác nhau bị coi là một.
@@ -84,7 +92,7 @@ Dành tối đa 10 phút thử cách của riêng bạn: tên có dấu câu l�
 
 CÁCH BÁO KẾT QUẢ
 Dòng đầu: chữ trên nhãn "Bản thử ..." ở đáy trang, trình duyệt và cỡ màn đã dùng.
-Bảng 41 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
+Bảng 48 dòng: số ca | ĐẠT, LỖI hoặc KHÔNG CHẠY ĐƯỢC | điều thấy trên màn hình.
 Với mỗi lỗi, và mỗi điều tìm được ở phần 6:
 - Các bước, gồm chính xác chữ đã gõ
 - Kết quả đúng phải là gì

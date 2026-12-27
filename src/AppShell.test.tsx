@@ -905,7 +905,7 @@ describe('AppShell, moving between screens', () => {
     fireEvent.change(plate(), { target: { value: '51F-777.77' } });
     fireEvent.change(screen.getByLabelText(/ghi chú/i), { target: { value: 'xe thơm' } });
     go(/tra cứu/i);
-    look('60B-123.45');
+    look('phở');
     go(/chấm nhanh/i);
     expect(plate()).toHaveValue('51F-777.77');
     expect(screen.getByLabelText(/ghi chú/i)).toHaveValue('xe thơm');
@@ -929,6 +929,38 @@ describe('AppShell, moving between screens', () => {
     look('phở');
     go(/chấm nhanh/i);
     expect(plate()).toHaveValue('');
+  });
+
+  it('asks which car is meant when another plate was looked up over an unfinished rating', async () => {
+    await open();
+    go(/chấm nhanh/i);
+    fireEvent.change(plate(), { target: { value: '51F-777.77' } });
+    go(/tra cứu/i);
+    look('51F77777');
+    go(/chấm nhanh/i);
+    expect(screen.queryByText(/đang chấm dở/i)).not.toBeInTheDocument();
+    go(/tra cứu/i);
+    look('60B-999.99');
+    go(/chấm nhanh/i);
+    expect(screen.getByText(/đang chấm dở/i)).toBeInTheDocument();
+    go(/chấm xe vừa tra/i);
+    expect(plate()).toHaveValue('60B-999.99');
+  });
+
+  it('takes the car of an opened record as the one just looked up', async () => {
+    await open();
+    go(/chấm nhanh/i);
+    fireEvent.change(plate(), { target: { value: '60B-999.99' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Chấm tốt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }));
+    await screen.findByTestId('entity-60B99999');
+    go(/chấm nhanh/i);
+    fireEvent.change(plate(), { target: { value: '51F-777.77' } });
+    go(/tra cứu/i);
+    fireEvent.click(await screen.findByTestId('entity-60B99999'));
+    go(/chấm nhanh/i);
+    expect(screen.getByText('Đang chấm dở 51F-777.77.')).toBeInTheDocument();
+    expect(screen.getByText('Vừa tra 60B-999.99.')).toBeInTheDocument();
   });
 
   it('opens every screen from its top, and leads back from a record', async () => {

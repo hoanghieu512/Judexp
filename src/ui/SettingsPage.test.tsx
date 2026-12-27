@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import SettingsPage from './SettingsPage';
+import type { SyncState } from '../sync/status';
 
 function show(over: Record<string, unknown> = {}) {
   const props = {
@@ -12,7 +13,7 @@ function show(over: Record<string, unknown> = {}) {
     skipped: [] as string[],
     workerLog: '',
     syncConfig: { baseUrl: 'https://127.0.0.1:8384', apiKey: 'k', folderId: 'judexp-hieu-qa', atommanDeviceId: 'A' },
-    onSyncConfig: vi.fn(),
+    onSyncConfig: vi.fn(async (): Promise<SyncState> => 'synced'),
     pin: null as string | null,
     khoLog: [] as string[],
     author: 'hieu',
@@ -135,7 +136,7 @@ describe('SettingsPage, logo', () => {
         onPin={vi.fn()}
         onAuthor={vi.fn()}
         onPickKho={vi.fn()}
-        onSyncConfig={vi.fn()}
+        onSyncConfig={vi.fn(async (): Promise<SyncState> => 'synced')}
         onRebuild={vi.fn()}
         onDeviceId={vi.fn()}
         notifications="unknown"
@@ -284,5 +285,30 @@ describe('SettingsPage, version', () => {
     const { version } = JSON.parse(readFileSync(join(__dirname, '..', '..', 'package.json'), 'utf8')) as { version: string };
     show();
     expect(screen.getByRole('button', { name: `Xem có gì mới, phiên bản ${version}` })).toBeInTheDocument();
+  });
+});
+
+describe('SettingsPage, checking the connection', () => {
+  const check = () => screen.getByRole('button', { name: /lưu và kiểm tra/i });
+
+  it('says it is checking, then the result with its time, even when nothing changed', async () => {
+    const answers: Array<(state: SyncState) => void> = [];
+    show({ status: 'atomman-offline', onSyncConfig: () => new Promise<SyncState>((resolve) => answers.push(resolve)) });
+    for (let round = 0; round < 2; round += 1) {
+      fireEvent.click(check());
+      expect(screen.getByTestId('sync-check')).toHaveTextContent('Đang kiểm tra...');
+      expect(check()).toBeDisabled();
+      await act(async () => answers[round]('atomman-offline'));
+      expect(screen.getByTestId('sync-check')).toHaveTextContent(/^Chưa thấy Atomman, kiểm tra lúc \d\d:\d\d:\d\d\.$/);
+      expect(check()).toBeEnabled();
+    }
+    expect(screen.getByTestId('sync-check')).toHaveAttribute('role', 'status');
+  });
+
+  it('says so when the settings could not be saved', async () => {
+    show({ onSyncConfig: () => Promise.reject(new Error('disk full')) });
+    fireEvent.click(check());
+    expect(await screen.findByText('Chưa lưu được: disk full')).toBeInTheDocument();
+    expect(check()).toBeEnabled();
   });
 });
